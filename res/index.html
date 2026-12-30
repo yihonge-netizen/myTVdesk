@@ -2,223 +2,1221 @@
 <html lang="zh-CN" data-theme="tvbox">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <title>myTVdesk</title>
   <style>
-    :root,[data-theme="tvbox"]{
-      --canvas:#12161f;--surface:rgba(27,34,48,.92);--card:#1b2230;
-      --primary:#f1f5f9;--secondary:#94a3b8;--accent:#38bdf8;
-      --glow:rgba(56,189,248,.55);--radius:10px;--blur:12px;
+    :root {
+      color-scheme: dark;
+      font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --page: #091116;
+      --surface: #101a21;
+      --surface-raised: #15222a;
+      --surface-soft: #0d171d;
+      --line: #23333c;
+      --text: #e8f0f4;
+      --muted: #91a1aa;
+      --accent: #36d7ce;
+      --accent-strong: #19bcb4;
+      --accent-ink: #061b1b;
+      --warning: #efb05b;
+      --shadow: 0 18px 48px rgb(0 0 0 / 34%);
+      background: var(--page);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.5;
     }
-    [data-theme="infuse"]{
-      --canvas:#0b0d10;--surface:rgba(20,23,29,.72);--card:#151820;
-      --primary:#fff;--secondary:#8e95a5;--accent:#ff6b4a;
-      --glow:rgba(255,107,74,.35);--radius:12px;--blur:24px;
+
+    html[data-theme="infuse"] {
+      --page: #0d1220;
+      --surface: #151c2b;
+      --surface-raised: #202a3b;
+      --surface-soft: #111827;
+      --line: #2a364b;
+      --accent: #83b7ff;
+      --accent-strong: #5d9af0;
+      --accent-ink: #081529;
     }
-    [data-theme="plex"]{
-      --canvas:#18181b;--surface:rgba(39,39,42,.88);--card:#27272a;
-      --primary:#fafafa;--secondary:#a1a1aa;--accent:#e5a00d;
-      --glow:rgba(229,160,13,.45);--radius:8px;--blur:16px;
+
+    html[data-theme="plex"] {
+      --page: #12120f;
+      --surface: #1b1b17;
+      --surface-raised: #29271e;
+      --surface-soft: #161610;
+      --line: #37352a;
+      --accent: #e9ac4b;
+      --accent-strong: #d38b27;
+      --accent-ink: #241707;
     }
-    [data-theme="apple"]{
-      --canvas:#f5f5f7;--surface:rgba(255,255,255,.78);--card:#fff;
-      --primary:#1d1d1f;--secondary:#6e6e73;--accent:#0071e3;
-      --glow:rgba(0,113,227,.35);--radius:14px;--blur:28px;
+
+    html[data-theme="appletv"] {
+      --page: #111019;
+      --surface: #1b1927;
+      --surface-raised: #282538;
+      --surface-soft: #161520;
+      --line: #353147;
+      --accent: #b89aff;
+      --accent-strong: #9874ed;
+      --accent-ink: #1b1031;
     }
-    *{box-sizing:border-box}
-    html,body{width:100%;height:100%;margin:0;overflow:hidden}
-    body{
-      background:var(--canvas);color:var(--primary);
-      font-family:"Segoe UI","Microsoft YaHei",sans-serif;
-      user-select:none;transition:background .25s,color .25s;
+
+    * { box-sizing: border-box; }
+    body {
+      min-inline-size: 320px;
+      min-block-size: 100dvh;
+      margin: 0;
+      overflow-x: hidden;
+      background:
+        radial-gradient(ellipse at 52% -20%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 48%),
+        var(--page);
     }
-    body.theater-mode{background:transparent}
-    button{font:inherit;color:inherit}
-    .shell{height:100%;display:flex;flex-direction:column}
-    .topbar{
-      height:56px;padding:0 20px;display:flex;align-items:center;
-      justify-content:space-between;flex-shrink:0;
-      background:var(--surface);backdrop-filter:blur(var(--blur)) saturate(160%);
-      border-bottom:1px solid rgba(128,128,128,.12);
-      -webkit-app-region:drag;
+
+    button, input, select { font: inherit; }
+    .visually-hidden {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
-    .topbar button,.topbar nav,.topbar .theme-switch{ -webkit-app-region:no-drag }
-    .left,.right,.nav,.theme-switch,.window-actions{display:flex;align-items:center}
-    .left,.right{gap:10px}.nav{gap:4px}.window-actions{gap:4px}
-    .pill{
-      border:0;border-radius:999px;padding:8px 12px;cursor:pointer;
-      background:transparent;opacity:.72
+
+    button {
+      min-block-size: 38px;
+      color: inherit;
+      cursor: pointer;
     }
-    .pill.active,.pill:hover,.accent{opacity:1;background:var(--accent);color:#fff}
-    .theme-switch{
-      border:1px solid rgba(128,128,128,.16);border-radius:999px;padding:3px;
-      background:rgba(128,128,128,.08)
+
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
     }
-    .theme-switch .pill{padding:6px 9px;font-size:12px}
-    .window-button{width:32px;height:32px;border:0;border-radius:8px;background:transparent;cursor:pointer}
-    .window-button:hover{background:rgba(128,128,128,.16)}
-    .window-button.close:hover{background:#ef4444;color:#fff}
-    .subbar{
-      height:48px;padding:0 24px;display:flex;align-items:center;
-      gap:28px;border-bottom:1px solid rgba(128,128,128,.12);flex-shrink:0
+
+    [hidden] { display: none !important; }
+    .icon {
+      inline-size: 19px;
+      block-size: 19px;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
     }
-    .category{border:0;background:none;padding:8px 0;cursor:pointer;color:var(--secondary)}
-    .category.active{color:var(--accent)}
-    .category.active:after{content:"";display:block;height:2px;margin-top:6px;background:var(--accent);border-radius:2px}
-    main{flex:1;padding:20px 24px;overflow-y:auto}
-    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}
-    .card{
-      min-width:0;background:var(--card);border:2px solid transparent;border-radius:var(--radius);
-      overflow:hidden;cursor:pointer;transition:.22s cubic-bezier(.2,.8,.2,1)
+    .app-shell { min-block-size: 100dvh; }
+    .topbar {
+      position: sticky;
+      z-index: 5;
+      inset-block-start: 0;
+      display: flex;
+      min-block-size: 66px;
+      align-items: center;
+      gap: 22px;
+      padding-inline: clamp(18px, 3.2vw, 48px);
+      border-block-end: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+      background: color-mix(in srgb, var(--page) 94%, transparent);
+      backdrop-filter: blur(18px);
+      cursor: move;
+      user-select: none;
     }
-    .card:hover,.card.focused{
-      transform:scale(1.045);border-color:var(--accent);
-      box-shadow:0 12px 28px -6px rgba(0,0,0,.45),0 0 16px var(--glow);z-index:2
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: .02em;
+      white-space: nowrap;
     }
-    .poster{aspect-ratio:2/3;position:relative;background:rgba(0,0,0,.2)}
-    .poster img{width:100%;height:100%;object-fit:cover}
-    .badge{position:absolute;top:8px;right:8px;padding:4px 7px;border-radius:6px;font-size:11px;background:rgba(0,0,0,.68);color:#fff}
-    .meta{padding:10px}.title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .sub{margin-top:4px;font-size:12px;color:var(--secondary)}
-    .player-ui{position:fixed;inset:0;display:none;z-index:20}
-    .player-ui.visible{display:block}
-    .hud{
-      position:absolute;left:18px;right:18px;bottom:18px;height:58px;
-      display:flex;align-items:center;gap:10px;padding:0 14px;
-      background:var(--surface);backdrop-filter:blur(var(--blur));border:1px solid rgba(128,128,128,.18);
-      border-radius:14px
+
+    .brand-mark {
+      display: grid;
+      inline-size: 29px;
+      block-size: 29px;
+      place-items: center;
+      border-radius: 9px;
+      background: var(--accent);
+      color: var(--accent-ink);
     }
-    .hud button{border:0;background:rgba(128,128,128,.12);height:34px;border-radius:8px;padding:0 12px;cursor:pointer}
-    .hud input{flex:1;accent-color:var(--accent)}
-    ::-webkit-scrollbar{width:6px;height:6px}
-    ::-webkit-scrollbar-thumb{background:rgba(148,163,184,.3);border-radius:99px}
+
+    .top-nav, .top-actions, .nav-button, .source-current, .toolbar-row, .section-heading,
+    .detail-title-row, .player-controls, .player-control-group, .episode-toolbar,
+    .episode-title-row, .meta-line, .settings-row {
+      display: flex;
+      align-items: center;
+    }
+
+    .top-nav { gap: 6px; flex: 1; }
+    .nav-button, .icon-button, .source-current, .chip-button {
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      transition: color .16s ease, background-color .16s ease, border-color .16s ease;
+    }
+
+    .nav-button { gap: 8px; padding: 7px 11px; white-space: nowrap; }
+    .nav-button:hover, .icon-button:hover, .chip-button:hover, .source-current:hover {
+      border-color: var(--line);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .header-search input { cursor: text; user-select: text; }
+    .window-controls {
+      display: flex;
+      flex: none;
+      gap: 2px;
+      margin-inline-start: 3px;
+      padding-inline-start: 8px;
+      border-inline-start: 1px solid var(--line);
+    }
+
+    .window-action {
+      display: inline-flex;
+      min-inline-size: 34px;
+      min-block-size: 34px;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .window-action:hover { border-color: var(--line); background: var(--surface); color: var(--text); }
+    .window-action-close:hover { border-color: #d7473e; background: #c9342b; color: white; }
+
+    .top-nav .nav-button[aria-current="page"] { color: var(--accent); }
+    .top-actions { gap: 4px; }
+    .icon-button {
+      display: inline-flex;
+      min-inline-size: 38px;
+      min-block-size: 38px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding-inline: 9px;
+    }
+
+    .icon-button.has-label { padding-inline: 11px; }
+    .icon-button .button-label { font-size: 13px; }
+    .header-search { inline-size: clamp(160px, 22vw, 260px); }
+    .header-search input, .filter-search input {
+      inline-size: 100%;
+      min-block-size: 38px;
+      padding: 7px 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .main-content { padding: 20px clamp(16px, 3.2vw, 48px) 48px; }
+    .category-bar {
+      display: flex;
+      min-block-size: 47px;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      margin-block-end: 19px;
+      scrollbar-width: thin;
+    }
+
+    .category-button {
+      min-block-size: 35px;
+      padding: 6px 14px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .category-button[aria-pressed="true"] {
+      border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+      background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+      color: var(--accent);
+    }
+
+    .home-layout {
+      display: grid;
+      grid-template-columns: 272px minmax(0, 1fr);
+      align-items: start;
+      gap: clamp(16px, 2.5vw, 34px);
+      transition: grid-template-columns .18s ease;
+    }
+
+    .home-layout.sources-collapsed { grid-template-columns: minmax(0, 1fr); }
+    .source-panel {
+      position: sticky;
+      inset-block-start: 84px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      box-shadow: var(--shadow);
+    }
+
+    .source-panel[hidden] { display: none; }
+    .source-panel-header, .source-panel-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 14px;
+    }
+
+    .source-panel-header { border-block-end: 1px solid var(--line); }
+    .source-panel-header h2, .section-heading h1, .section-heading h2, .episode-title-row h2,
+    .detail-title-row h1, .info-card h2, .dialog-title { margin: 0; }
+    .source-panel-header h2 { font-size: 14px; font-weight: 650; }
+    .source-panel-header p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .source-list { display: grid; gap: 5px; padding: 9px; }
+    .source-current {
+      display: flex;
+      min-block-size: 58px;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      text-align: start;
+    }
+
+    .source-current[aria-pressed="true"] {
+      border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+      background: color-mix(in srgb, var(--accent) 10%, var(--surface-soft));
+      color: var(--text);
+    }
+
+    .source-badge {
+      display: grid;
+      inline-size: 32px;
+      block-size: 32px;
+      flex: none;
+      place-items: center;
+      border-radius: 9px;
+      background: var(--surface-raised);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .source-current[aria-pressed="true"] .source-badge { background: var(--accent); color: var(--accent-ink); }
+    .source-copy { display: grid; min-inline-size: 0; flex: 1; gap: 2px; }
+    .source-name { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .source-type { color: var(--muted); font-size: 11px; }
+    .source-state { color: var(--accent); font-size: 11px; }
+    .source-panel-footer { border-block-start: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+    .source-panel-footer .icon-button { min-inline-size: 30px; min-block-size: 30px; padding: 4px; }
+    .source-manage {
+      inline-size: 100%;
+      min-block-size: 36px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+
+    .catalog { min-inline-size: 0; }
+    .section-heading {
+      min-block-size: 45px;
+      justify-content: space-between;
+      gap: 12px;
+      margin-block-end: 12px;
+    }
+
+    .section-heading h1 { font-size: 19px; font-weight: 650; }
+    .section-heading p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    .toolbar-row { gap: 8px; }
+    .chip-button { min-block-size: 33px; padding: 5px 10px; border-color: var(--line); font-size: 12px; }
+    .poster-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: clamp(12px, 1.5vw, 20px) clamp(10px, 1.25vw, 16px);
+    }
+
+    .poster-card {
+      display: grid;
+      min-inline-size: 0;
+      gap: 8px;
+      padding: 0;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      text-align: start;
+    }
+
+    .poster-art {
+      position: relative;
+      display: block;
+      overflow: hidden;
+      aspect-ratio: 2 / 2.85;
+      border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+      border-radius: 10px;
+      background:
+        linear-gradient(145deg, color-mix(in srgb, var(--accent) 27%, #233443), #10171d 68%);
+    }
+
+    .poster-art img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; transition: transform .22s ease, filter .22s ease; }
+    .poster-art.is-fallback img { display: none; }
+    .poster-fallback {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: color-mix(in srgb, var(--accent) 74%, white);
+      font-size: clamp(38px, 5vw, 70px);
+      font-weight: 700;
+      opacity: 0;
+    }
+    .poster-art.is-fallback .poster-fallback { opacity: 1; }
+    .poster-card:hover .poster-art img, .poster-card:focus-visible .poster-art img { filter: brightness(.82); transform: scale(1.035); }
+    .poster-flag {
+      position: absolute;
+      inset-block-start: 8px;
+      inset-inline-end: 7px;
+      max-inline-size: calc(100% - 14px);
+      overflow: hidden;
+      padding: 3px 6px;
+      border: 1px solid rgb(255 255 255 / 10%);
+      border-radius: 5px;
+      background: rgb(5 12 16 / 78%);
+      color: #f1f5f6;
+      font-size: 10px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .poster-caption { display: grid; gap: 2px; padding-inline: 1px; }
+    .poster-title { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .poster-meta { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .empty-state {
+      grid-column: 1 / -1;
+      padding: 42px 18px;
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .catalog-footnote { margin: 18px 0 0; color: var(--muted); font-size: 11px; }
+    .detail-page { max-inline-size: 1480px; margin-inline: auto; }
+    .detail-title-row { gap: 12px; margin-block-end: 16px; }
+    .detail-title-row .icon-button { border-color: var(--line); background: var(--surface); }
+    .detail-title-row h1 { overflow: hidden; font-size: clamp(18px, 2vw, 23px); font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    .detail-title-row p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .detail-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.62fr) minmax(310px, .94fr);
+      align-items: start;
+      gap: 18px;
+    }
+
+    .detail-primary, .detail-secondary { min-inline-size: 0; }
+    .player-frame {
+      position: relative;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      border: 1px solid #23313a;
+      border-radius: 12px;
+      background: #030609;
+      box-shadow: 0 16px 42px rgb(0 0 0 / 32%);
+    }
+
+    .player-frame > img {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+      opacity: .77;
+    }
+
+    .player-shade {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(180deg, rgb(0 0 0 / 18%), transparent 35%, rgb(0 0 0 / 64%));
+    }
+
+    .demo-badge {
+      position: absolute;
+      inset-block-start: 13px;
+      inset-inline-start: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border: 1px solid rgb(255 255 255 / 14%);
+      border-radius: 6px;
+      background: rgb(5 9 12 / 65%);
+      color: #e5ecef;
+      font-size: 11px;
+    }
+
+    .play-button {
+      display: grid;
+      inline-size: 58px;
+      block-size: 58px;
+      place-items: center;
+      border: 1px solid rgb(255 255 255 / 38%);
+      border-radius: 50%;
+      background: color-mix(in srgb, var(--accent) 78%, #0a151b);
+      color: var(--accent-ink);
+      box-shadow: 0 4px 24px rgb(0 0 0 / 24%);
+    }
+
+    .play-button .icon { inline-size: 23px; block-size: 23px; }
+    .player-controls {
+      position: absolute;
+      inset-inline: 12px;
+      inset-block-end: 11px;
+      min-block-size: 37px;
+      justify-content: space-between;
+      gap: 8px;
+      color: #f0f3f5;
+    }
+
+    .player-control-group { gap: 4px; }
+    .player-controls .icon-button { min-inline-size: 32px; min-block-size: 32px; color: #f1f4f5; }
+    .player-time { color: #e3e9ec; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .progress-track { position: absolute; inset-inline: 14px; inset-block-end: 51px; }
+    .progress-track input { display: block; inline-size: 100%; block-size: 5px; margin: 0; accent-color: var(--accent); }
+    .playback-note { margin: 8px 2px 13px; color: var(--muted); font-size: 11px; }
+    .info-card, .episode-card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--surface) 93%, transparent);
+    }
+
+    .info-card { padding: 15px 17px; }
+    .info-card h2 { font-size: 15px; font-weight: 650; }
+    .meta-line { flex-wrap: wrap; gap: 7px 13px; margin-block: 9px 10px; color: var(--muted); font-size: 12px; }
+    .meta-line .rating { color: var(--warning); font-weight: 700; }
+    .meta-line .pill { padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; color: var(--text); font-size: 10px; }
+    .summary { margin: 0; color: #bac5ca; font-size: 12px; line-height: 1.8; }
+    .info-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 14px; }
+    .info-actions .chip-button { min-block-size: 34px; }
+    .episode-card { overflow: hidden; }
+    .episode-title-row { justify-content: space-between; gap: 10px; padding: 14px 15px 11px; }
+    .episode-title-row h2 { font-size: 15px; font-weight: 650; }
+    .episode-title-row p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+    .episode-toolbar { justify-content: space-between; gap: 8px; padding: 0 14px 11px; }
+    .line-list { display: flex; gap: 7px; overflow-x: auto; padding: 0 14px 13px; }
+    .line-button, .episode-button {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--surface-soft);
+      color: var(--muted);
+    }
+
+    .line-button { min-block-size: 32px; flex: none; padding: 4px 10px; font-size: 11px; }
+    .line-button[aria-pressed="true"], .episode-button[aria-pressed="true"] {
+      border-color: color-mix(in srgb, var(--accent) 58%, transparent);
+      background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+      color: var(--accent);
+    }
+
+    .episode-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 7px;
+      max-block-size: min(43dvh, 380px);
+      overflow: auto;
+      padding: 0 14px 15px;
+      scrollbar-color: var(--line) transparent;
+      scrollbar-width: thin;
+    }
+
+    .episode-button { min-inline-size: 0; min-block-size: 36px; padding: 5px 3px; font-size: 11px; }
+    .episode-footnote { margin: 0; padding: 0 14px 13px; color: var(--muted); font-size: 10px; }
+    .dialog {
+      inline-size: min(440px, calc(100vw - 32px));
+      max-block-size: min(80dvh, 620px);
+      padding: 0;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow);
+    }
+
+    .dialog::backdrop { background: rgb(0 0 0 / 58%); backdrop-filter: blur(3px); }
+    .dialog-content { padding: 20px; }
+    .dialog-title { font-size: 18px; font-weight: 650; }
+    .dialog-subtitle { margin: 5px 0 19px; color: var(--muted); font-size: 12px; }
+    .settings-row { justify-content: space-between; gap: 14px; padding-block: 12px; border-block-start: 1px solid var(--line); }
+    .settings-row label { font-size: 13px; }
+    .settings-row select { min-block-size: 36px; padding: 5px 29px 5px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-soft); color: var(--text); }
+    .settings-close { display: flex; justify-content: flex-end; margin-block-start: 18px; }
+    .settings-close button { min-inline-size: 90px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 650; }
+    .toast {
+      position: fixed;
+      z-index: 20;
+      inset-inline-start: 50%;
+      inset-block-end: 24px;
+      max-inline-size: min(560px, calc(100vw - 32px));
+      padding: 11px 16px;
+      transform: translateX(-50%);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--surface-raised);
+      color: var(--text);
+      box-shadow: var(--shadow);
+      font-size: 13px;
+    }
+
+    .app-footer { margin-block-start: 25px; color: var(--muted); font-size: 11px; text-align: center; }
+    @media (max-width: 1160px) {
+      .poster-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .top-nav { gap: 0; }
+      .topbar { gap: 13px; }
+      .nav-button { padding-inline: 8px; }
+    }
+
+    @media (max-width: 940px) {
+      .poster-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .home-layout { grid-template-columns: 236px minmax(0, 1fr); }
+      .detail-layout { grid-template-columns: minmax(0, 1.35fr) minmax(280px, .95fr); }
+      .top-nav .nav-button .button-label { display: none; }
+    }
+
+    @media (max-width: 700px) {
+      .topbar { min-block-size: 58px; gap: 10px; padding-inline: 13px; }
+      .brand { gap: 8px; font-size: 16px; }
+      .brand-mark { inline-size: 27px; block-size: 27px; }
+      .top-nav { justify-content: flex-end; }
+      .top-actions { gap: 0; }
+      .icon-button { min-inline-size: 36px; padding-inline: 7px; }
+      .window-controls { gap: 0; margin-inline-start: 0; padding-inline-start: 3px; }
+      .window-action { min-inline-size: 32px; min-block-size: 34px; padding: 5px; }
+      .home-layout, .home-layout.sources-collapsed { grid-template-columns: minmax(0, 1fr); }
+      .source-panel { position: static; }
+      .poster-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .detail-layout { grid-template-columns: minmax(0, 1fr); }
+      .episode-grid { max-block-size: 300px; }
+      .main-content { padding: 13px 13px 36px; }
+      .category-bar { margin-block-end: 11px; }
+      .player-controls { inset-inline: 7px; gap: 3px; }
+      .player-controls .icon-button { min-inline-size: 30px; padding-inline: 5px; }
+      .player-time { font-size: 10px; }
+      .progress-track { inset-inline: 10px; }
+      .playback-note { line-height: 1.6; }
+    }
+
+    @media (max-width: 420px) {
+      .topbar { gap: 2px; padding-inline: 8px; }
+      .brand { gap: 5px; font-size: 13px; }
+      .brand-mark { inline-size: 23px; block-size: 23px; }
+      .top-nav .nav-button { min-inline-size: 28px; padding-inline: 4px; }
+      .top-actions .icon-button { min-inline-size: 28px; padding-inline: 3px; }
+      .window-controls { padding-inline-start: 2px; }
+      .window-action { min-inline-size: 25px; min-block-size: 30px; padding: 2px; }
+      .top-nav .nav-button:not([data-route="home"]),
+      .top-actions button[aria-label="观看历史"],
+      .top-actions button[aria-label="我的收藏"] { display: none; }
+      .poster-grid { gap: 13px 8px; }
+      .poster-title { font-size: 12px; }
+      .section-heading h1 { font-size: 17px; }
+      .detail-title-row { gap: 9px; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .source-panel, .poster-card, .dialog { animation: enter .18s ease-out; }
+      @keyframes enter {
+        from { opacity: .6; translate: 0 4px; }
+        to { opacity: 1; translate: 0 0; }
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; }
+    }
   </style>
 </head>
 <body>
-  <div class="shell" id="libraryView">
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden">
+    <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="13" rx="2"/><path d="m8 21 4-3 4 3M9 9l6 5m0-5-6 5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.2 8.7c0 4.4-8.2 10-8.2 10s-8.2-5.6-8.2-10a4.1 4.1 0 0 1 8.2-.2 4.1 4.1 0 0 1 8.2.2Z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.2.9-1.5 2.6-1.4-.6a7.8 7.8 0 0 1-1.6.9l-.2 1.5h-3l-.2-1.5a7.8 7.8 0 0 1-1.6-.9l-1.4.6-1.5-2.6 1.2-.9a8 8 0 0 1 0-1.9l-1.2-.9 1.5-2.6 1.4.6a7.8 7.8 0 0 1 1.6-.9l.2-1.5h3l.2 1.5a7.8 7.8 0 0 1 1.6.9l1.4-.6 1.5 2.6-1.2.9a8 8 0 0 1 0 1.9Z" transform="translate(-1.5 -1.5)"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7M8 12h12"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Zm13-1a6 6 0 0 1 0 8m2.5-10.5a9.5 9.5 0 0 1 0 13"/></symbol>
+    <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></symbol>
+    <symbol id="i-minimize" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9a7 7 0 0 1 11.6-2L20 12M4 12l2.3 5a7 7 0 0 0 11.6-2"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20l17-17M21 16v5h-5M4 4l5 5m4 4 3 3"/></symbol>
+  </svg>
+  <div class="app-shell">
     <header class="topbar">
-      <div class="left">
-        <button class="pill active" id="sourceButton">未配置站源</button>
-        <nav class="nav" id="nav"></nav>
+      <button class="brand" id="homeButton" type="button" aria-label="返回首页">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-tv"/></svg></span>
+        <span>myTVdesk</span>
+      </button>
+      <nav class="top-nav" aria-label="主导航">
+        <button class="nav-button" type="button" aria-current="page" data-route="home">首页</button>
+        <button class="nav-button" type="button" data-unavailable="直播">直播</button>
+        <button class="nav-button" type="button" data-unavailable="排行榜">排行榜</button>
+      </nav>
+      <div class="top-actions">
+        <button class="icon-button" id="searchToggle" type="button" aria-label="搜索" aria-expanded="false" aria-controls="headerSearch">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        </button>
+        <button class="icon-button" type="button" aria-label="观看历史" data-unavailable="观看历史">
+          <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>
+        </button>
+        <button class="icon-button" type="button" aria-label="我的收藏" data-unavailable="我的收藏">
+          <svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>
+        </button>
+        <button class="icon-button" id="settingsButton" type="button" aria-label="设置">
+          <svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>
+        </button>
       </div>
-      <div class="right">
-        <div class="theme-switch" id="themeSwitch"></div>
-        <div class="window-actions">
-          <button class="window-button" onclick="aardio.winMinimize()">—</button>
-          <button class="window-button" onclick="aardio.winMaximize()">□</button>
-          <button class="window-button close" onclick="aardio.winClose()">×</button>
-        </div>
+      <div class="window-controls" role="group" aria-label="窗口控制">
+        <button class="window-action" id="windowMinimize" type="button" aria-label="最小化" title="最小化">
+          <svg class="icon" aria-hidden="true"><use href="#i-minimize"/></svg>
+        </button>
+        <button class="window-action" id="windowMaximize" type="button" aria-label="最大化或还原" title="最大化或还原">
+          <svg class="icon" aria-hidden="true"><use href="#i-maximize"/></svg>
+        </button>
+        <button class="window-action window-action-close" id="windowClose" type="button" aria-label="关闭窗口" title="关闭窗口">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
       </div>
+      <search class="header-search" id="headerSearch" hidden>
+        <label class="visually-hidden" for="searchInput">搜索影片名称</label>
+        <input id="searchInput" type="search" placeholder="搜索影片名称" autocomplete="off">
+      </search>
     </header>
-    <div class="subbar" id="categories"></div>
-    <main><div class="grid" id="grid"></div></main>
-  </div>
-  <div class="player-ui" id="playerUi">
-    <div class="hud">
-      <button onclick="aardio.togglePause()">播放/暂停</button>
-      <button onclick="aardio.seek(-10)">-10 秒</button>
-      <input id="timeline" type="range" min="0" max="100" value="0">
-      <button onclick="aardio.seek(10)">+10 秒</button>
-      <button onclick="closePlayer()">退出播放</button>
-    </div>
-  </div>
-  <script>
-    const themes=[
-      ["tvbox","TVBox"],["infuse","Infuse"],["plex","Plex"],["apple","Apple TV"]
-    ];
-    const nav=["发现","直播","搜索","历史","收藏","设置"];
-    const categories=["精选推荐","电影","连续剧","综艺","动漫","纪录片"];
-    const navEl=document.getElementById("nav");
-    const categoryEl=document.getElementById("categories");
-    const themeEl=document.getElementById("themeSwitch");
-    let activeNav="发现",activeCategory="精选推荐";
 
-    nav.forEach(name=>{
-      const button=document.createElement("button");
-      button.className="pill"+(name===activeNav?" active":"");
-      button.textContent=name;
-      button.onclick=()=>{activeNav=name;renderNav();};
-      navEl.appendChild(button);
-    });
-    function renderNav(){
-      [...navEl.children].forEach((button,index)=>{
-        button.className="pill"+(nav[index]===activeNav?" active":"");
-      });
-    }
-    categories.forEach(name=>{
-      const button=document.createElement("button");
-      button.className="category"+(name===activeCategory?" active":"");
-      button.textContent=name;
-      button.onclick=()=>{activeCategory=name;renderCategories();loadPosts();};
-      categoryEl.appendChild(button);
-    });
-    function renderCategories(){
-      [...categoryEl.children].forEach((button,index)=>{
-        button.className="category"+(categories[index]===activeCategory?" active":"");
-      });
-    }
-    themes.forEach(([id,label])=>{
-      const button=document.createElement("button");
-      button.className="pill";
-      button.textContent=label;
-      button.dataset.theme=id;
-      button.onclick=()=>setTheme(id);
-      themeEl.appendChild(button);
-    });
-    function setTheme(id){
-      document.documentElement.dataset.theme=id;
-      [...themeEl.children].forEach(button=>{
-        button.classList.toggle("active",button.dataset.theme===id);
-      });
-    }
-    setTheme("tvbox");
+    <main class="main-content">
+      <section id="homeView" aria-labelledby="catalogTitle">
+        <nav class="category-bar" id="categoryBar" aria-label="影片分类">
+          <button class="category-button" type="button" aria-pressed="true" data-category="全部">推荐</button>
+          <button class="category-button" type="button" aria-pressed="false" data-category="电影">电影</button>
+          <button class="category-button" type="button" aria-pressed="false" data-category="剧集">剧集</button>
+          <button class="category-button" type="button" aria-pressed="false" data-category="动漫">动漫</button>
+          <button class="category-button" type="button" aria-pressed="false" data-category="综艺">综艺</button>
+        </nav>
+        <div class="home-layout" id="homeLayout">
+          <aside class="source-panel" id="sourcePanel" aria-labelledby="sourceTitle">
+            <div class="source-panel-header">
+              <div>
+                <h2 id="sourceTitle">数据源</h2>
+                <p>本地演示 · 未配置真实接口</p>
+              </div>
+              <button class="icon-button" id="sourceClose" type="button" aria-label="收起数据源">
+                <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+              </button>
+            </div>
+            <div class="source-list" id="sourceList" aria-label="演示数据源">
+              <button class="source-current" type="button" aria-pressed="true" data-source="海岸影视">
+                <span class="source-badge">海</span><span class="source-copy"><span class="source-name">海岸影视</span><span class="source-type">影视 · 演示源</span></span><span class="source-state">当前</span>
+              </button>
+              <button class="source-current" type="button" aria-pressed="false" data-source="星河片库">
+                <span class="source-badge">星</span><span class="source-copy"><span class="source-name">星河片库</span><span class="source-type">影视 · 演示源</span></span>
+              </button>
+              <button class="source-current" type="button" aria-pressed="false" data-source="本地媒体">
+                <span class="source-badge">本</span><span class="source-copy"><span class="source-name">本地媒体</span><span class="source-type">文件 · 演示源</span></span>
+              </button>
+              <button class="source-manage" id="sourceManage" type="button">管理数据源</button>
+            </div>
+            <div class="source-panel-footer">
+              <span>JAR 源暂不支持</span>
+              <span>演示模式</span>
+            </div>
+          </aside>
+          <section class="catalog" aria-labelledby="catalogTitle">
+            <div class="section-heading">
+              <div>
+                <h1 id="catalogTitle">为你推荐</h1>
+                <p id="catalogSubtitle">精选内容 · 每日更新</p>
+              </div>
+              <div class="toolbar-row">
+                <button class="chip-button" id="toggleSources" type="button" aria-expanded="true" aria-controls="sourcePanel">收起数据源</button>
+                <button class="chip-button" id="refreshCatalog" type="button" aria-label="刷新推荐">刷新</button>
+              </div>
+            </div>
+            <div class="poster-grid" id="movieGrid" role="grid" aria-label="影片推荐" aria-describedby="catalogSubtitle"></div>
+            <p class="catalog-footnote" id="catalogStatus" aria-live="polite"></p>
+          </section>
+        </div>
+      </section>
 
-    async function loadPosts(){
-      const raw=await aardio.fetchDemoPosts(activeCategory);
-      const data=typeof raw==="string"?JSON.parse(raw):raw;
-      const grid=document.getElementById("grid");
-      grid.replaceChildren();
-      data.list.forEach(item=>{
-        const card=document.createElement("div");
-        card.className="card";
-        card.innerHTML=`
-          <div class="poster">
-            <img src="${item.vod_pic}" alt="${item.vod_name}">
-            <span class="badge">${item.vod_remarks}</span>
+      <section class="detail-page" id="detailView" aria-labelledby="detailTitle" hidden>
+        <div class="detail-title-row">
+          <button class="icon-button" id="backButton" type="button" aria-label="返回影片列表">
+            <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>
+          </button>
+          <div>
+            <h1 id="detailTitle">影片详情</h1>
+            <p id="detailSubtitle">播放详情 · 演示模式</p>
           </div>
-          <div class="meta">
-            <div class="title">${item.vod_name}</div>
-            <div class="sub">${item.vod_year} · ${item.vod_area}</div>
-          </div>`;
-        card.onclick=()=>openPlayer(item);
-        card.onmouseenter=()=>{
-          document.querySelectorAll(".card").forEach(x=>x.classList.remove("focused"));
-          card.classList.add("focused");
-        };
-        grid.appendChild(card);
+        </div>
+        <div class="detail-layout">
+          <div class="detail-primary">
+            <div class="player-frame" id="playerFrame" aria-label="播放器预览">
+              <img id="playerPreview" alt="">
+              <div class="player-shade">
+                <span class="demo-badge">界面预览 · 尚未加载媒体流</span>
+                <button class="play-button" id="playButton" type="button" aria-label="播放演示">
+                  <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>
+                </button>
+                <div class="progress-track">
+                  <label class="visually-hidden" for="progressRange">播放进度</label>
+                  <input id="progressRange" type="range" min="0" max="100" value="0">
+                </div>
+                <div class="player-controls">
+                  <div class="player-control-group">
+                    <button class="icon-button" type="button" aria-label="播放演示" id="miniPlayButton">
+                      <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>
+                    </button>
+                    <span class="player-time" id="playerTime">00:00 / --:--</span>
+                  </div>
+                  <div class="player-control-group">
+                    <button class="icon-button" id="volumeButton" type="button" aria-label="音量">
+                      <svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg>
+                    </button>
+                    <button class="icon-button" id="fullscreenButton" type="button" aria-label="全屏">
+                      <svg class="icon" aria-hidden="true"><use href="#i-fullscreen"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="playback-note">界面演示状态：未连接媒体地址，不会启动或伪装真实播放。</p>
+            <article class="info-card">
+              <h2 id="infoTitle">影片简介</h2>
+              <div class="meta-line">
+                <span class="rating">★ 8.8</span>
+                <span id="infoYear">2024</span>
+                <span id="infoArea">中国大陆</span>
+                <span id="infoType" class="pill">电影</span>
+                <span id="infoRemarks">高清</span>
+              </div>
+              <p class="summary" id="infoSummary">选择影片后，此处展示影片简介和基础信息。当前内容仅用于界面布局预览。</p>
+              <div class="info-actions">
+                <button class="chip-button" type="button" data-unavailable="收藏">♡ 收藏</button>
+                <button class="chip-button" type="button" data-unavailable="分享">分享</button>
+                <button class="chip-button" type="button" data-unavailable="相似推荐">相似推荐</button>
+              </div>
+            </article>
+          </div>
+          <aside class="detail-secondary">
+            <section class="episode-card" aria-labelledby="episodeTitle">
+              <div class="episode-title-row">
+                <div><h2 id="episodeTitle">选集</h2><p id="episodeSubtitle">线路与剧集 · 演示状态</p></div>
+                <button class="icon-button" id="randomEpisode" type="button" aria-label="随机选集">
+                  <svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg>
+                </button>
+              </div>
+              <div class="episode-toolbar">
+                <span class="source-type" id="activeLineLabel">线路 1 · 演示</span>
+                <button class="chip-button" id="sortEpisodes" type="button" aria-label="切换选集顺序">正序</button>
+              </div>
+              <div class="line-list" id="lineList" role="group" aria-label="播放线路">
+                <button class="line-button" type="button" aria-pressed="true" data-line="线路 1">线路 1</button>
+                <button class="line-button" type="button" aria-pressed="false" data-line="线路 2">线路 2</button>
+                <button class="line-button" type="button" aria-pressed="false" data-line="线路 3">线路 3</button>
+              </div>
+              <div class="episode-grid" id="episodeGrid" role="grid" aria-label="剧集列表"></div>
+              <p class="episode-footnote">选集仅切换演示状态；需配置授权媒体地址后才能播放。</p>
+            </section>
+          </aside>
+        </div>
+      </section>
+      <footer class="app-footer">myTVdesk · 本地演示界面</footer>
+    </main>
+  </div>
+
+  <dialog class="dialog" id="settingsDialog" aria-labelledby="settingsTitle">
+    <div class="dialog-content">
+      <h2 class="dialog-title" id="settingsTitle">外观设置</h2>
+      <p class="dialog-subtitle">选择界面主题。设置仅应用于当前窗口。</p>
+      <div class="settings-row">
+        <label for="themeSelect">界面主题</label>
+        <select id="themeSelect">
+          <option value="tvbox">TVBox · 深海青</option>
+          <option value="infuse">Infuse · 午夜蓝</option>
+          <option value="plex">Plex · 暖金色</option>
+          <option value="appletv">Apple TV · 柔紫色</option>
+        </select>
+      </div>
+      <div class="settings-close"><button id="settingsClose" type="button">完成</button></div>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script>
+    (() => {
+      const fallbackItems = [
+        { vod_id: "1", vod_name: "星际穿越", vod_pic: "https://picsum.photos/seed/mytvdesk1/360/540", vod_remarks: "4K HDR", vod_year: "2014", vod_area: "美国", vod_type: "电影" },
+        { vod_id: "2", vod_name: "沙丘：第二部", vod_pic: "https://picsum.photos/seed/mytvdesk2/360/540", vod_remarks: "杜比视界", vod_year: "2024", vod_area: "美国", vod_type: "电影" },
+        { vod_id: "3", vod_name: "流浪地球", vod_pic: "https://picsum.photos/seed/mytvdesk3/360/540", vod_remarks: "全30集", vod_year: "2023", vod_area: "中国大陆", vod_type: "剧集" },
+        { vod_id: "4", vod_name: "银翼杀手 2049", vod_pic: "https://picsum.photos/seed/mytvdesk4/360/540", vod_remarks: "1080P", vod_year: "2017", vod_area: "美国", vod_type: "电影" },
+        { vod_id: "5", vod_name: "三体", vod_pic: "https://picsum.photos/seed/mytvdesk5/360/540", vod_remarks: "精选版", vod_year: "2023", vod_area: "中国大陆", vod_type: "剧集" },
+        { vod_id: "6", vod_name: "阿凡达：水之道", vod_pic: "https://picsum.photos/seed/mytvdesk6/360/540", vod_remarks: "IMAX", vod_year: "2022", vod_area: "美国", vod_type: "电影" },
+        { vod_id: "7", vod_name: "长安三万里", vod_pic: "https://picsum.photos/seed/mytvdesk7/360/540", vod_remarks: "4K", vod_year: "2023", vod_area: "中国大陆", vod_type: "动漫" },
+        { vod_id: "8", vod_name: "莲花楼", vod_pic: "https://picsum.photos/seed/mytvdesk8/360/540", vod_remarks: "全40集", vod_year: "2023", vod_area: "中国大陆", vod_type: "剧集" },
+        { vod_id: "9", vod_name: "繁花", vod_pic: "https://picsum.photos/seed/mytvdesk9/360/540", vod_remarks: "4K", vod_year: "2023", vod_area: "中国大陆", vod_type: "剧集" },
+        { vod_id: "10", vod_name: "流浪地球 2", vod_pic: "https://picsum.photos/seed/mytvdesk10/360/540", vod_remarks: "杜比视界", vod_year: "2023", vod_area: "中国大陆", vod_type: "电影" },
+        { vod_id: "11", vod_name: "漫长的季节", vod_pic: "https://picsum.photos/seed/mytvdesk11/360/540", vod_remarks: "全12集", vod_year: "2023", vod_area: "中国大陆", vod_type: "剧集" },
+        { vod_id: "12", vod_name: "孤注一掷", vod_pic: "https://picsum.photos/seed/mytvdesk12/360/540", vod_remarks: "1080P", vod_year: "2023", vod_area: "中国大陆", vod_type: "电影" }
+      ];
+      const grid = document.querySelector("#movieGrid");
+      const sourcePanel = document.querySelector("#sourcePanel");
+      const homeLayout = document.querySelector("#homeLayout");
+      const homeView = document.querySelector("#homeView");
+      const detailView = document.querySelector("#detailView");
+      const searchInput = document.querySelector("#searchInput");
+      const headerSearch = document.querySelector("#headerSearch");
+      const toast = document.querySelector("#toast");
+      const settingsDialog = document.querySelector("#settingsDialog");
+      const themeSelect = document.querySelector("#themeSelect");
+      const topbar = document.querySelector(".topbar");
+      let items = fallbackItems;
+      let category = "全部";
+      let activeItem = null;
+      let returnFocus = null;
+      let activeEpisode = 1;
+      let reverseEpisodes = false;
+      let toastTimer = 0;
+
+      function showToast(message) {
+        toast.textContent = message;
+        toast.hidden = false;
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => { toast.hidden = true; }, 2600);
+      }
+
+      function callWindowControl(method) {
+        const bridge = window.external;
+        if (bridge && typeof bridge[method] === "function") bridge[method]();
+        else showToast("窗口控制仅在 aardio 桌面窗口中可用。");
+      }
+
+      function setItemsFromHost() {
+        const bridge = window.external;
+        if (!bridge || typeof bridge.fetchDemoPosts !== "function") return;
+        try {
+          const response = JSON.parse(bridge.fetchDemoPosts(category));
+          if (Array.isArray(response.list)) items = response.list;
+          renderCatalog();
+        } catch (error) {
+          console.error("Unable to load demo catalog:", error);
+          showToast("演示目录加载失败，请检查本地数据接口。");
+        }
+      }
+
+      function renderCatalog() {
+        const query = searchInput.value.trim().toLocaleLowerCase();
+        const visibleItems = items.filter((item) => {
+          const matchesCategory = category === "全部" || item.vod_type === category;
+          const matchesQuery = !query || String(item.vod_name || "").toLocaleLowerCase().includes(query);
+          return matchesCategory && matchesQuery;
+        });
+        grid.replaceChildren();
+        if (!visibleItems.length) {
+          const empty = document.createElement("p");
+          empty.className = "empty-state";
+          empty.textContent = query ? "没有找到匹配的影片。" : "当前分类暂无演示内容。";
+          grid.append(empty);
+        } else {
+          visibleItems.forEach((item) => {
+            const button = document.createElement("button");
+            button.className = "poster-card";
+            button.type = "button";
+            button.setAttribute("role", "gridcell");
+            button.tabIndex = grid.childElementCount === 0 ? 0 : -1;
+            button.setAttribute("aria-label", `${item.vod_name}，${item.vod_year || ""}，${item.vod_remarks || ""}`);
+            button.dataset.id = item.vod_id;
+            const art = document.createElement("span");
+            art.className = "poster-art";
+            const image = document.createElement("img");
+            image.alt = "";
+            image.loading = "lazy";
+            const fallback = document.createElement("span");
+            fallback.className = "poster-fallback";
+            fallback.setAttribute("aria-hidden", "true");
+            fallback.textContent = (item.vod_name || "?").trim().slice(0, 1);
+            image.addEventListener("error", () => art.classList.add("is-fallback"), { once: true });
+            art.append(image, fallback);
+            if (item.vod_pic) image.src = item.vod_pic;
+            else art.classList.add("is-fallback");
+            if (item.vod_remarks) {
+              const flag = document.createElement("span");
+              flag.className = "poster-flag";
+              flag.textContent = item.vod_remarks;
+              art.append(flag);
+            }
+            const caption = document.createElement("span");
+            caption.className = "poster-caption";
+            const title = document.createElement("span");
+            title.className = "poster-title";
+            title.textContent = item.vod_name || "未命名影片";
+            const meta = document.createElement("span");
+            meta.className = "poster-meta";
+            meta.textContent = [item.vod_year, item.vod_area].filter(Boolean).join(" · ");
+            caption.append(title, meta);
+            button.append(art, caption);
+            grid.append(button);
+          });
+        }
+        document.querySelector("#catalogStatus").textContent = `显示 ${visibleItems.length} 部 · 当前为本地演示数据`;
+      }
+
+      function setSourcePanel(open) {
+        sourcePanel.hidden = !open;
+        homeLayout.classList.toggle("sources-collapsed", !open);
+        document.querySelector("#toggleSources").setAttribute("aria-expanded", String(open));
+        document.querySelector("#toggleSources").textContent = open ? "收起数据源" : "显示数据源";
+      }
+
+      function openDetail(item) {
+        activeItem = item;
+        returnFocus = document.activeElement;
+        homeView.hidden = true;
+        detailView.hidden = false;
+        document.querySelector("#detailTitle").textContent = item.vod_name || "影片详情";
+        document.querySelector("#detailSubtitle").textContent = `${item.vod_year || "年份未知"} · ${item.vod_area || "地区未知"} · 播放详情`;
+        document.querySelector("#infoTitle").textContent = item.vod_name || "影片简介";
+        document.querySelector("#infoYear").textContent = item.vod_year || "年份未知";
+        document.querySelector("#infoArea").textContent = item.vod_area || "地区未知";
+        document.querySelector("#infoType").textContent = item.vod_type || "影片";
+        document.querySelector("#infoRemarks").textContent = item.vod_remarks || "演示";
+        document.querySelector("#infoSummary").textContent = `${item.vod_name || "影片"}为界面预览内容。真实简介、播放线路与选集数据将在配置授权数据源后显示。`;
+        const preview = document.querySelector("#playerPreview");
+        preview.src = item.vod_pic ? item.vod_pic.replace(/\/360\/540(?:\?.*)?$/, "/1280/720") : "";
+        renderEpisodes();
+        detailView.querySelector("#backButton").focus();
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+
+      function returnHome() {
+        detailView.hidden = true;
+        homeView.hidden = false;
+        if (returnFocus instanceof HTMLElement && returnFocus.isConnected) returnFocus.focus();
+        else document.querySelector("#homeButton").focus();
+      }
+
+      function episodeCount() {
+        const match = activeItem && String(activeItem.vod_remarks || "").match(/全(\d+)集/);
+        return match ? Number(match[1]) : 24;
+      }
+
+      function renderEpisodes() {
+        const episodeGrid = document.querySelector("#episodeGrid");
+        const count = episodeCount();
+        const episodes = Array.from({ length: count }, (_, index) => index + 1);
+        if (reverseEpisodes) episodes.reverse();
+        episodeGrid.replaceChildren();
+        episodes.forEach((number) => {
+          const button = document.createElement("button");
+          button.className = "episode-button";
+          button.type = "button";
+          button.setAttribute("role", "gridcell");
+          button.setAttribute("aria-pressed", String(number === activeEpisode));
+          button.tabIndex = number === activeEpisode ? 0 : -1;
+          button.dataset.episode = String(number);
+          button.textContent = `第 ${number} 集`;
+          button.addEventListener("click", () => {
+            activeEpisode = number;
+            document.querySelectorAll(".episode-button").forEach((candidate) => {
+              candidate.setAttribute("aria-pressed", String(Number(candidate.dataset.episode) === number));
+              candidate.tabIndex = Number(candidate.dataset.episode) === number ? 0 : -1;
+            });
+            showToast(`已选择第 ${number} 集 · 演示模式未加载媒体流`);
+          });
+          episodeGrid.append(button);
+        });
+      }
+
+      function navigateGrid(event, container) {
+        if (event.defaultPrevented ||
+            !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key) ||
+            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const target = event.composedPath()[0];
+        if (!(target instanceof HTMLElement) || target.matches(":read-write, select, input[type='range'], [role='slider']")) return;
+        const current = document.activeElement;
+        const candidates = [...container.querySelectorAll('[role="gridcell"]')].filter((element) =>
+          element.checkVisibility() && element.getAttribute("aria-disabled") !== "true"
+        );
+        if (!candidates.includes(current)) return;
+        const currentRect = current.getBoundingClientRect();
+        const direction = event.key.slice(5).toLowerCase();
+        const horizontal = direction === "left" || direction === "right";
+        const tolerance = 1;
+        const options = candidates.filter((candidate) => {
+          if (candidate === current) return false;
+          const rect = candidate.getBoundingClientRect();
+          if (direction === "left") return rect.right <= currentRect.left + tolerance;
+          if (direction === "right") return rect.left >= currentRect.right - tolerance;
+          if (direction === "up") return rect.bottom <= currentRect.top + tolerance;
+          return rect.top >= currentRect.bottom - tolerance;
+        }).map((element) => {
+          const rect = element.getBoundingClientRect();
+          const gap = direction === "left" ? currentRect.left - rect.right :
+            direction === "right" ? rect.left - currentRect.right :
+            direction === "up" ? currentRect.top - rect.bottom : rect.top - currentRect.bottom;
+          const perpendicularGap = horizontal
+            ? Math.max(0, currentRect.top - rect.bottom, rect.top - currentRect.bottom)
+            : Math.max(0, currentRect.left - rect.right, rect.left - currentRect.right);
+          const perpendicularOffset = horizontal
+            ? Math.abs((rect.top + rect.bottom - currentRect.top - currentRect.bottom) / 2)
+            : Math.abs((rect.left + rect.right - currentRect.left - currentRect.right) / 2);
+          return { element, gap, perpendicularGap, perpendicularOffset };
+        }).sort((a, b) =>
+          (a.perpendicularGap === 0 ? 0 : 1) - (b.perpendicularGap === 0 ? 0 : 1) ||
+          (a.perpendicularGap === 0 && b.perpendicularGap === 0
+            ? a.gap - b.gap || a.perpendicularOffset - b.perpendicularOffset
+            : a.gap + 2 * a.perpendicularOffset - b.gap - 2 * b.perpendicularOffset)
+        );
+        const next = options[0] && options[0].element;
+        if (!next) return;
+        event.preventDefault();
+        candidates.forEach((candidate) => { candidate.tabIndex = candidate === next ? 0 : -1; });
+        next.focus();
+        next.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+
+      grid.addEventListener("keydown", (event) => navigateGrid(event, grid));
+      document.querySelector("#episodeGrid").addEventListener("keydown", (event) =>
+        navigateGrid(event, document.querySelector("#episodeGrid"))
+      );
+      grid.addEventListener("click", (event) => {
+        const card = event.target.closest(".poster-card");
+        if (!card) return;
+        const item = items.find((candidate) => String(candidate.vod_id) === card.dataset.id);
+        if (item) openDetail(item);
       });
-    }
-    function openPlayer(item){
-      document.body.classList.add("theater-mode");
-      document.getElementById("libraryView").style.display="none";
-      document.getElementById("playerUi").classList.add("visible");
-      const available=aardio.playerAvailable();
-      if(!available)return;
-      aardio.playStream("",null);
-    }
-    function closePlayer(){
-      aardio.stopPlay();
-      document.getElementById("playerUi").classList.remove("visible");
-      document.getElementById("libraryView").style.display="";
-      document.body.classList.remove("theater-mode");
-    }
-    document.addEventListener("keydown",event=>{
-      if(event.key==="Escape"&&document.getElementById("playerUi").classList.contains("visible"))closePlayer();
-      if(event.key==="ArrowLeft")aardio.seek(-10);
-      if(event.key==="ArrowRight")aardio.seek(10);
-      if(event.key===" ")aardio.togglePause();
-    });
-    loadPosts();
+      document.querySelector("#categoryBar").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-category]");
+        if (!button) return;
+        category = button.dataset.category;
+        document.querySelectorAll(".category-button").forEach((candidate) =>
+          candidate.setAttribute("aria-pressed", String(candidate === button))
+        );
+        document.querySelector("#catalogTitle").textContent = category === "全部" ? "为你推荐" : category;
+        renderCatalog();
+        setItemsFromHost();
+      });
+      document.querySelector("#sourceList").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-source]");
+        if (!button) return;
+        document.querySelectorAll(".source-current").forEach((candidate) => {
+          candidate.setAttribute("aria-pressed", String(candidate === button));
+          const state = candidate.querySelector(".source-state");
+          if (state) state.remove();
+        });
+        const state = document.createElement("span");
+        state.className = "source-state";
+        state.textContent = "当前";
+        button.append(state);
+        showToast(`${button.dataset.source} · 本地演示数据源`);
+      });
+      document.querySelector("#toggleSources").addEventListener("click", () =>
+        setSourcePanel(sourcePanel.hidden)
+      );
+      document.querySelector("#sourceClose").addEventListener("click", () => {
+        setSourcePanel(false);
+        document.querySelector("#toggleSources").focus();
+      });
+      document.querySelector("#sourceManage").addEventListener("click", () =>
+        showToast("数据源管理将在后续版本接入；当前不会请求任何接口。")
+      );
+      document.querySelector("#refreshCatalog").addEventListener("click", () => {
+        setItemsFromHost();
+        renderCatalog();
+        showToast("已刷新本地演示目录");
+      });
+      searchInput.addEventListener("input", renderCatalog);
+      document.querySelector("#searchToggle").addEventListener("click", (event) => {
+        const open = headerSearch.hidden;
+        headerSearch.hidden = !open;
+        event.currentTarget.setAttribute("aria-expanded", String(open));
+        if (open) searchInput.focus();
+        else {
+          searchInput.value = "";
+          renderCatalog();
+        }
+      });
+      document.querySelector("#settingsButton").addEventListener("click", () => settingsDialog.showModal());
+      document.querySelector("#settingsClose").addEventListener("click", () => settingsDialog.close());
+      themeSelect.addEventListener("change", () => { document.documentElement.dataset.theme = themeSelect.value; });
+      topbar.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || event.isPrimary === false) return;
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target || target.closest("button, input, select, textarea, a, [contenteditable='true']")) return;
+        const bridge = window.external;
+        if (bridge && typeof bridge.winDrag === "function") bridge.winDrag();
+      });
+      document.querySelector("#windowMinimize").addEventListener("click", () => callWindowControl("winMinimize"));
+      document.querySelector("#windowMaximize").addEventListener("click", () => callWindowControl("winMaximize"));
+      document.querySelector("#windowClose").addEventListener("click", () => callWindowControl("winClose"));
+      document.querySelector("#homeButton").addEventListener("click", returnHome);
+      document.querySelector("#backButton").addEventListener("click", returnHome);
+      document.querySelector("#playButton").addEventListener("click", () =>
+        showToast("演示界面尚未加载授权媒体流，当前不会启动播放器。")
+      );
+      document.querySelector("#miniPlayButton").addEventListener("click", () =>
+        showToast("演示界面尚未加载授权媒体流，当前不会启动播放器。")
+      );
+      document.querySelector("#volumeButton").addEventListener("click", () =>
+        showToast("音量控制将在真实媒体流接入后启用。")
+      );
+      document.querySelector("#fullscreenButton").addEventListener("click", () => {
+        const frame = document.querySelector("#playerFrame");
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (frame.requestFullscreen) frame.requestFullscreen();
+      });
+      document.querySelector("#progressRange").addEventListener("input", () =>
+        showToast("演示模式未加载媒体流，播放进度不可调整。")
+      );
+      document.querySelector("#lineList").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-line]");
+        if (!button) return;
+        document.querySelectorAll(".line-button").forEach((candidate) =>
+          candidate.setAttribute("aria-pressed", String(candidate === button))
+        );
+        document.querySelector("#activeLineLabel").textContent = `${button.dataset.line} · 演示`;
+        showToast(`${button.dataset.line} · 演示线路未连接媒体流`);
+      });
+      document.querySelector("#sortEpisodes").addEventListener("click", (event) => {
+        reverseEpisodes = !reverseEpisodes;
+        event.currentTarget.textContent = reverseEpisodes ? "倒序" : "正序";
+        event.currentTarget.setAttribute("aria-label", reverseEpisodes ? "切换为正序选集" : "切换为倒序选集");
+        renderEpisodes();
+      });
+      document.querySelector("#randomEpisode").addEventListener("click", () => {
+        activeEpisode = Math.floor(Math.random() * episodeCount()) + 1;
+        document.querySelectorAll(".episode-button").forEach((candidate) => {
+          const selected = Number(candidate.dataset.episode) === activeEpisode;
+          candidate.setAttribute("aria-pressed", String(selected));
+          candidate.tabIndex = selected ? 0 : -1;
+        });
+        showToast(`已随机选择第 ${activeEpisode} 集 · 演示模式`);
+      });
+      document.querySelectorAll("[data-unavailable]").forEach((button) => {
+        button.addEventListener("click", () =>
+          showToast(`${button.dataset.unavailable}功能尚未接入`)
+        );
+      });
+
+      renderCatalog();
+      setItemsFromHost();
+    })();
   </script>
 </body>
 </html>

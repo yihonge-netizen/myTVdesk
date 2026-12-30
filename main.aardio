@@ -1,4 +1,6 @@
 import win.ui;
+import win.ui.menu;
+import win.util.tray;
 import web.view;
 import JSON;
 import wsock.tcp.simpleHttpServer;
@@ -24,6 +26,42 @@ catch(e) {
 var syncOverlay = function() {
 	var rc = mainForm.getRect(true);
 	::User32.SetWindowPos(overlayForm.hwnd,0,rc.left,rc.top,rc.width(),rc.height(),0x0010 | 0x0040);
+}
+
+var restoreFromTray = function() {
+	mainForm.show(true);
+	overlayForm.show(true);
+	syncOverlay();
+	win.setForeground(mainForm.hwnd,true);
+}
+
+mainForm.onMinimize = function() {
+	if(!mainForm.tray) {
+		mainForm.tray = win.util.tray(mainForm);
+		mainForm.tray.tip = "myTVdesk";
+	}
+	overlayForm.show(false);
+	mainForm.show(false);
+	return true;
+}
+
+mainForm.onTrayMessage = {
+	[0x205/*_WM_RBUTTONUP*/] = function(wParam) {
+		win.setForeground(mainForm.hwnd,true);
+		mainForm.popmenu = win.ui.popmenu(mainForm);
+		mainForm.popmenu.add("&open",function(id) {
+			restoreFromTray();
+		});
+		mainForm.popmenu.add();
+		mainForm.popmenu.add("&exit",function(id) {
+			mainForm.close();
+		});
+		mainForm.popmenu.popup();
+		mainForm.popmenu.close();
+	};
+	[0x203/*_WM_LBUTTONDBLCLK*/] = function(wParam) {
+		restoreFromTray();
+	};
 }
 
 ::User32.SetWindowLong(overlayForm.hwnd,-8 /* GWL_HWNDPARENT */,mainForm.hwnd);
@@ -73,12 +111,18 @@ wb.external = {
 	};
 	fetchDemoPosts = function(category) {
 		var list = {
-			{vod_id="1";vod_name="星际穿越";vod_pic="https://picsum.photos/seed/mytvdesk1/360/540";vod_remarks="4K HDR";vod_year="2014";vod_area="美国"};
-			{vod_id="2";vod_name="沙丘：第二部";vod_pic="https://picsum.photos/seed/mytvdesk2/360/540";vod_remarks="杜比视界";vod_year="2024";vod_area="美国"};
-			{vod_id="3";vod_name="流浪地球";vod_pic="https://picsum.photos/seed/mytvdesk3/360/540";vod_remarks="全30集";vod_year="2023";vod_area="中国大陆"};
-			{vod_id="4";vod_name="银翼杀手 2049";vod_pic="https://picsum.photos/seed/mytvdesk4/360/540";vod_remarks="1080P";vod_year="2017";vod_area="美国"};
-			{vod_id="5";vod_name="三体";vod_pic="https://picsum.photos/seed/mytvdesk5/360/540";vod_remarks="精选版";vod_year="2023";vod_area="中国大陆"};
-			{vod_id="6";vod_name="阿凡达：水之道";vod_pic="https://picsum.photos/seed/mytvdesk6/360/540";vod_remarks="IMAX";vod_year="2022";vod_area="美国"};
+			{vod_id="1";vod_name="星际穿越";vod_pic="https://picsum.photos/seed/mytvdesk1/360/540";vod_remarks="4K HDR";vod_year="2014";vod_area="美国";vod_type="电影"};
+			{vod_id="2";vod_name="沙丘：第二部";vod_pic="https://picsum.photos/seed/mytvdesk2/360/540";vod_remarks="杜比视界";vod_year="2024";vod_area="美国";vod_type="电影"};
+			{vod_id="3";vod_name="流浪地球";vod_pic="https://picsum.photos/seed/mytvdesk3/360/540";vod_remarks="全30集";vod_year="2023";vod_area="中国大陆";vod_type="剧集"};
+			{vod_id="4";vod_name="银翼杀手 2049";vod_pic="https://picsum.photos/seed/mytvdesk4/360/540";vod_remarks="1080P";vod_year="2017";vod_area="美国";vod_type="电影"};
+			{vod_id="5";vod_name="三体";vod_pic="https://picsum.photos/seed/mytvdesk5/360/540";vod_remarks="精选版";vod_year="2023";vod_area="中国大陆";vod_type="剧集"};
+			{vod_id="6";vod_name="阿凡达：水之道";vod_pic="https://picsum.photos/seed/mytvdesk6/360/540";vod_remarks="IMAX";vod_year="2022";vod_area="美国";vod_type="电影"};
+			{vod_id="7";vod_name="长安三万里";vod_pic="https://picsum.photos/seed/mytvdesk7/360/540";vod_remarks="4K";vod_year="2023";vod_area="中国大陆";vod_type="动漫"};
+			{vod_id="8";vod_name="莲花楼";vod_pic="https://picsum.photos/seed/mytvdesk8/360/540";vod_remarks="全40集";vod_year="2023";vod_area="中国大陆";vod_type="剧集"};
+			{vod_id="9";vod_name="繁花";vod_pic="https://picsum.photos/seed/mytvdesk9/360/540";vod_remarks="4K";vod_year="2023";vod_area="中国大陆";vod_type="剧集"};
+			{vod_id="10";vod_name="流浪地球 2";vod_pic="https://picsum.photos/seed/mytvdesk10/360/540";vod_remarks="杜比视界";vod_year="2023";vod_area="中国大陆";vod_type="电影"};
+			{vod_id="11";vod_name="漫长的季节";vod_pic="https://picsum.photos/seed/mytvdesk11/360/540";vod_remarks="全12集";vod_year="2023";vod_area="中国大陆";vod_type="剧集"};
+			{vod_id="12";vod_name="孤注一掷";vod_pic="https://picsum.photos/seed/mytvdesk12/360/540";vod_remarks="1080P";vod_year="2023";vod_area="中国大陆";vod_type="电影"};
 		};
 		return JSON.stringify({category=category;list=list});
 	};
