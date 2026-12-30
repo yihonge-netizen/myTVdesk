@@ -893,6 +893,7 @@
       let activeEpisode = 1;
       let reverseEpisodes = false;
       let toastTimer = 0;
+      let catalogRequestId = 0;
 
       function showToast(message) {
         toast.textContent = message;
@@ -901,20 +902,36 @@
         toastTimer = window.setTimeout(() => { toast.hidden = true; }, 2600);
       }
 
-      function callWindowControl(method) {
-        const bridge = window.external;
-        if (bridge && typeof bridge[method] === "function") bridge[method]();
-        else showToast("窗口控制仅在 aardio 桌面窗口中可用。");
+      async function invokeWindowBridge(method) {
+        const bridge = window.aardio;
+        if (!bridge || typeof bridge[method] !== "function") return false;
+        await bridge[method]();
+        return true;
       }
 
-      function setItemsFromHost() {
-        const bridge = window.external;
-        if (!bridge || typeof bridge.fetchDemoPosts !== "function") return;
+      async function callWindowControl(method) {
         try {
-          const response = JSON.parse(bridge.fetchDemoPosts(category));
-          if (Array.isArray(response.list)) items = response.list;
+          if (!await invokeWindowBridge(method)) showToast("窗口控制仅在 aardio 桌面窗口中可用。");
+        } catch (error) {
+          console.error(`Window control ${method} failed:`, error);
+          showToast("窗口操作失败，请重启应用后重试。");
+        }
+      }
+
+      async function setItemsFromHost() {
+        const bridge = window.aardio;
+        if (!bridge || typeof bridge.fetchDemoPosts !== "function") return;
+        const requestId = ++catalogRequestId;
+        const requestedCategory = category;
+        try {
+          const result = await bridge.fetchDemoPosts(requestedCategory);
+          if (requestId !== catalogRequestId || requestedCategory !== category) return;
+          const response = JSON.parse(result);
+          if (!response || !Array.isArray(response.list)) throw new TypeError("Invalid demo catalog response");
+          items = response.list;
           renderCatalog();
         } catch (error) {
+          if (requestId !== catalogRequestId) return;
           console.error("Unable to load demo catalog:", error);
           showToast("演示目录加载失败，请检查本地数据接口。");
         }
@@ -1159,8 +1176,10 @@
         if (event.button !== 0 || event.isPrimary === false) return;
         const target = event.target instanceof Element ? event.target : null;
         if (!target || target.closest("button, input, select, textarea, a, [contenteditable='true']")) return;
-        const bridge = window.external;
-        if (bridge && typeof bridge.winDrag === "function") bridge.winDrag();
+        invokeWindowBridge("winDrag").catch((error) => {
+          console.error("Window drag failed:", error);
+          showToast("无法拖动窗口，请重启应用后重试。");
+        });
       });
       document.querySelector("#windowMinimize").addEventListener("click", () => callWindowControl("winMinimize"));
       document.querySelector("#windowMaximize").addEventListener("click", () => callWindowControl("winMaximize"));
