@@ -1,0 +1,5 @@
+﻿namespace mpvPlayer.dll{
+	_path = ..io.fullpath("/bin/libmpv-2.dll");
+	if(!..io.exists(_path,0)) error("缺少本地播放器依赖：请将兼容的 libmpv-2.dll 放入 bin 目录。",2);
+}
+

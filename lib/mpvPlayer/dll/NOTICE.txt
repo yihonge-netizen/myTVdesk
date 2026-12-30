@@ -1,0 +1,7 @@
+本软件内置的 libmpv-2.dll（版本 20260301-git-05fac7f）来自： 
+https://github.com/shinchiro/mpv-winbuild-cmake
+受 GNU GPL v3 协议约束。 
+
+对应上游源码：
+- mpv：https://github.com/mpv-player/mpv/tree/05fac7f
+- FFmpeg：https://github.com/FFmpeg/FFmpeg

@@ -1,0 +1,642 @@
+﻿/*
+Win32 client.h：api 保留为原始 DLL 对象，native 单独保存 cdecl 声明。
+*/
+
+var native = {};
+var optionText = function(v){
+	if(type(v)=="boolean") return v ? "yes" : "no";
+	if(type(v)=="table" && ..table.isArrayLike(v)) return ..string.join(v,",");
+	return tostring(v);
+};
+
+class mpvPlayer{
+	ctor(winform,options){
+		if(!winform.hwnd || winform._onDestroy) error("需要未绑定播放器的窗体、custom 或 static 控件。",2);
+		this.context = native.create();
+		if(!this.context) error("mpv_create 失败",2);
+		
+		var check = function(rc,name){
+			if(rc >= 0) return;
+			native.terminateDestroy(this.context);
+			this.context = null;
+			error(name ++ ": " ++ native.errorString(rc),2);
+		};
+		
+		check(native.setOption(this.context,"wid",4,{long v=winform.hwnd}),"wid");
+		
+		// 2026.03 i686：避开 gpu-next/D3D11 的 libplacebo 对齐异常；不改变解码器选择。
+		check(native.setOptionString(this.context,"vo","gpu"),"vo");
+		check(native.setOptionString(this.context,"input-default-bindings","yes"),"input-default-bindings");
+		native.setOptionString(this.context,"input-vo-keyboard","yes"); // 部分版本没有此选项
+		
+		if(type(options)=="table") for name,value in ..table.eachName(options){
+			check(native.setOptionString(this.context,name,optionText(value)),name);
+		}
+		
+		check(native.initialize(this.context),"mpv_initialize");
+		
+		this.$replies = ..util.registry();
+		winform._onDestroy = function(){ this.destroy(); };
+	};
+	ensure = function(){
+		if(!this.context) error("mpvPlayer 已销毁",2);
+		return this.context;
+	};
+	commandAsync = function(reply, ...){
+		var args = {...};
+		
+		for(k,v in args) args[k] = tostring(v);
+		args.length = #args + 1;//在数组尾部增加一个null指针
+		if(reply !== null && type(reply) != "function") error("reply 必须为函数或 null",2);
+		var id = reply ? this.$replies.reg(reply) : 0;
+		var rc = native.commandAsync(this.ensure(),id,{string args[] = args});
+		if(rc < 0 && id) this.$replies.unReg(id);
+		return rc,id;
+	};
+	loadFileAsync = function(reply,filename,mode,options){
+		if(type(mode)=="table") options,mode = mode,"replace";
+		mode = mode : "replace";
+		var args = ["loadfile",..io.exists(filename) : filename,mode];
+		if(type(options)=="table"){
+			..table.push(args,"-1");
+			var optionArgs = [];
+			for name,value in ..table.eachName(options){
+				..table.push(optionArgs,name ++ "=" ++ optionText(value));
+			}
+			if(#optionArgs) ..table.push(args,..string.join(optionArgs,","));
+		}
+		return this.commandAsync(reply,..table.unpack(args));
+	}; 
+	loadfileAsync = this.loadFileAsync; //@Deprecated
+	command  = function( ...){
+		var args = {...};
+		for(k,v in args) args[k] = tostring(v);
+		args.length = #args + 1;//在数组尾部增加一个null指针
+		return native.command(this.ensure(),{string args[] = args});
+	};
+	loadFile = function(filename,mode,options){
+		if(type(mode)=="table") options,mode = mode,"replace";
+		mode = mode : "replace";
+		var args = ["loadfile",..io.exists(filename) : filename,mode];
+		if(type(options)=="table"){
+			..table.push(args,"-1");
+			var optionArgs = [];
+			for name,value in ..table.eachName(options){
+				..table.push(optionArgs,name ++ "=" ++ optionText(value));
+			}
+			if(#optionArgs) ..table.push(args,..string.join(optionArgs,","));
+		}
+		return this.command(..table.unpack(args));
+	};
+	loadSubtitle = function(filename,flag,title,lang){
+		var path = ..io.exists(filename) : filename;
+		return this.command("sub-add",path,flag :"select",title,lang);
+	};
+	setSubtitle = function(id){
+		return this.setProperty("sid",id,"long");
+	};
+	pause = function(paused){
+		return this.setProperty("pause",paused === false ? "no" : "yes");
+	};
+	seek = function(pos,flags){
+		flags = flags : "absolute";
+		return this.command("seek",pos,flags);
+	};
+	stop = function(){
+		return this.command("stop");
+	};
+	play = function(){
+		return this.setProperty("pause","no");
+	}; 
+	screenshotToFile = function(filename,flag){
+		if(flag===null) flag = "subtitles";
+		return this.command("screenshot-to-file",..io.fullpath(filename),flag);
+	};
+	setOption= function(name,value){
+		if(type(name)=="table"){
+			for k,v in ..table.eachName(name){
+				var rc = this.setOption(k,v);
+				if(rc < 0) return rc,k;
+			}
+			return 0;
+		}
+		return native.setOptionString(this.ensure(),name,optionText(value));
+	};
+	setProperty = function(name,value,format){
+		if(type(format)==type.string){
+			format = typeFormat[format];
+			if(format===null) error("未知的 mpv 属性格式",2);
+		}
+		
+		if(value[["_struct"]]){
+			var t = ..string.match(value._struct,"^(\w+)\s+\w+$");
+			var typ = typeFormat[t];
+			if(!typ || (format!==null && format!=typ)) error("请指定匹配类型的单字段结构体",2);
+			return native.setProperty(this.ensure(),name,typ,value);
+		}
+		var t = type(value);
+		if( t == type.string ){
+			if(format===null) format = 1/*_MPV_FORMAT_STRING*/
+		}
+		elseif( t == type.boolean ){ 
+			format = 3/*_MPV_FORMAT_FLAG*/;  
+			value = value ? 1:0; 
+		}
+		elseif( t == type.number ){
+			if(format===null) format = 5/*_MPV_FORMAT_DOUBLE*/
+		}
+		
+		if(format==1/*_MPV_FORMAT_STRING*/)
+			return native.setProperty(this.ensure(),name,format,{string v = value});
+		elseif(format == 3/*_MPV_FORMAT_FLAG*/){
+			return native.setProperty(this.ensure(),name,format,{int v = value});
+		}
+		elseif(format == 5/*_MPV_FORMAT_DOUBLE*/){
+			return native.setProperty(this.ensure(),name,format,{double v = value});
+		}
+		elseif(format == 4/*_MPV_FORMAT_INT64*/){
+			return native.setProperty(this.ensure(),name,format,{long v = value});
+		}
+		else {
+			error("错误类型",2);
+		}
+	};
+	setPropertyString = function(name,value){
+		return native.setPropertyString(this.ensure(),name,value);
+	};
+	getPropertyString = function(name){
+		var p = native.getPropertyString(this.ensure(),name);
+		if(!p) return null;
+		var s = ..raw.str(p);
+		native.free(p);
+		return s;
+	};
+	getPropertyOSDString = function(name){
+		var p = native.getPropertyOSDString(this.ensure(),name);
+		if(!p) return null;
+		var s = ..raw.str(p);
+		native.free(p);
+		return s;
+	};
+	errorString = function(rc){
+		return native.errorString(rc);
+	};
+	getProperty = function(name,value){
+		var typ,field = value,"v";
+		var dest;
+		if(value[["_struct"]]){
+			typ,field = ..string.match(value._struct,"^(\w+)\s+(\w+)$");
+			dest = value;
+		}
+		var format = typeFormat[typ];
+		if(!format) error("需要 string、bool、int、long、double 或对应的单字段结构体",2);
+		if(format==1 || format==2){
+			// mpv_get_property(STRING/OSD_STRING) 分配 char*；先复制再 mpv_free。
+			var slot = {ptr p};
+			var rc = native.getProperty(this.ensure(),name,format,slot);
+			if(rc < 0) return null,rc;
+			if(!slot.p) return null;
+			var s = ..raw.str(slot.p);
+			native.free(slot.p);
+			if(!dest) return s;
+			dest[field] = s;
+			return dest;
+		}
+		if(!dest){
+			if(typ=="bool") dest = {bool v};
+			elseif(typ=="int") dest = {int v};
+			elseif(typ=="long") dest = {long v};
+			else dest = {double v};
+		}
+		var rc = native.getProperty(this.ensure(),name,format,dest);
+		if(rc < 0) return null,rc;
+		if(value[["_struct"]]) return dest;
+		return dest[field];
+	};
+	getMediaTitle = function(){
+		var title = this.getProperty("media-title","string") ;
+		if(!title) return;
+		
+		if(!..string.isUtf8(title)) title = ..string.fromto(title,0,65001);
+		return title;
+	};
+	getVolume = function(){
+		return this.getProperty("volume","double") ; 
+	};
+	getTimePos = function(){
+		return this.getProperty("time-pos","double");
+	};
+	getDuration = function(){
+		return this.getProperty("duration","double");
+	};
+	setVolume = function(v){ 
+		return this.setProperty("volume",v,"double");	
+	};
+	getTrackCount = function(){
+		return this.getProperty("track-list/count","long") 
+	};
+	getTrackId = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/id","long") 
+	};
+	getTrackType = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/type","string") 
+	};
+	getTrackSrcId = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/src-id","long") 
+	};
+	getTrackTitle = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/title","string") 
+	};
+	getTrackLang = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/lang","string") 
+	};
+	getTrackDefault = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/default","bool") 
+	};
+	getTrackForced = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/forced","bool") 
+	};
+	getTrackSelected = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/selected","bool") 
+	};
+	getTrackCodec = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/codec","string") 
+	};
+	getTrackExternal = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/external","bool") 
+	};
+	getTrackExternalFile = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/external-filename","string") 
+	};
+	getTrackFfmpegIndex  = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/ff-index","long") 
+	};
+    getTrackDecoderDesc  = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/decoder-desc","string") 
+	}; 
+	getTrackDemuxSize   = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/demux-w","long"),this.getProperty("track-list/"+(idx-1)+"/demux-h","long");
+	};
+	getTrackDemuxChannelCount  = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/demux-channel-count","long");
+	};
+	getTrackDemuxChannels  = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/demux-channels","string");
+	};
+	getTrackDemuxSamplerate  = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/demux-samplerate","long");
+	};
+	getTrackDemuxFps  = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/demux-fps","double");
+	}; 
+    getTrackReplaygainTrackPeak = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/replaygain-track-peak","double");
+	}; 
+    getTrackReplaygainTrackGain= function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/replaygain-track-gain","double");
+	}; 
+	getTrackReplaygainAlbumPeak = function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/replaygain-album-peak","double");
+	}; 
+    getTrackReplaygainAlbumGain= function(idx){
+		return this.getProperty("track-list/"+(idx-1)+"/replaygain-album-gain","double");
+	};
+	eventName = function(id){
+		return native.eventName(id);
+	};
+	requestLogMessages = function(minLevel){
+		return native.requestLogMessages(this.ensure(),minLevel);
+	};
+	observeProperty = function(name,format=5/*_MPV_FORMAT_DOUBLE*/,replyUserdata){
+		if(type(format)==type.string){
+			format = typeFormat[format];
+			if(format===null) error("未知的 mpv 属性格式",2);
+		}
+		if(replyUserdata===null) replyUserdata = 0;
+		return native.observeProperty(this.ensure(),replyUserdata,name,format);
+	};
+	unobserveProperty = function(replyUserdata=0){
+		return native.unobserveProperty(this.ensure(),replyUserdata);
+	};
+	abortAsync = function(replyUserdata){
+		return native.abortAsyncCommand(this.ensure(),replyUserdata);
+	};
+	abortAsyncCommand = function(replyUserdata){
+		return this.abortAsync(replyUserdata);
+	};
+	isPaused = function(){
+		return "yes" == this.getProperty("pause","string");
+	};
+	filename = function(){
+		return this.getProperty("filename","string")
+	};
+	waitEvent = function(timeout=0){
+		var event = native.waitEvent(this.ensure(),timeout);
+		if(!event) error("mpv_wait_event error",2);
+		
+		var event = ..raw.convert(event,{
+    		int id; 
+    		int err;
+    		uint64 replyUserdata;
+    		ptr data;
+		} )
+		event.error = event.err;
+		event.name = native.eventName(event.id);
+		
+		if( !event.id ){
+			return event;
+		}
+		if(this.onEvent) this.onEvent(event);
+		
+		if( (event.id == 0x16/*_MPV_EVENT_PROPERTY_CHANGE*/) ){
+			 if(!this.onPropertyChange ) return event;
+			
+			 var property = ..raw.convert(event.data, {
+    			str name; 
+    			int format; 
+    			ptr data;
+			 } );
+			 property.replyUserdata = event.replyUserdata;
+
+			 if(!property.data){ /* 属性暂不可用；value 保持 null */ }
+			 elseif(property.format == 5/*_MPV_FORMAT_DOUBLE*/){
+			 	property.value = ..raw.convert( property.data,{double value}).value;
+			 }
+			 elseif(  property.format == 4/*_MPV_FORMAT_INT64*/){
+			 	property.value = ..raw.convert( property.data,{long value}).value;
+			 }
+			 elseif(  property.format == 3/*_MPV_FORMAT_FLAG*/){
+			 	property.value = ..raw.convert( property.data,{int value}).value;
+			 }
+			 elseif(  property.format == 1/*_MPV_FORMAT_STRING*/){
+			 	property.value = ..raw.convert( property.data,{string value}).value;
+			 }
+			 elseif(  property.format == 2/*_MPV_FORMAT_OSD_STRING*/){
+			 	property.value = ..raw.convert( property.data,{string value}).value;
+			 }
+			 
+			 this.onPropertyChange(property.name,property.value,property)
+		}
+		elseif(event.id == 5/*_MPV_EVENT_COMMAND_REPLY*/ ){
+			var reply = this.$replies[event.replyUserdata];
+			if(type(reply)=="function"){
+				this.$replies.unReg(event.replyUserdata);
+				reply(event.err,event);
+			}
+		}
+		elseif( event.id == 2/*_MPV_EVENT_LOG_MESSAGE*/){
+			if(!this.onLogMessage ) return event;
+			
+			var message = ..raw.convert(event.data, { 
+    				string prefix; 
+    				string level; 
+    				string text;
+    				int levelId;
+			} );
+			
+			this.onLogMessage(message.text,message.prefix,message.level,message.levelId);
+		}
+		elseif( event.id == 7/*_MPV_EVENT_END_FILE*/ ){
+			if(!this.onEndFile ) return event;
+			
+			var data = ..raw.convert(event.data, { 
+    				int reason; 
+    				int err;  
+			} );
+			this.onEndFile(data.reason,data.err);
+		}
+		elseif(event.id == 6/*_MPV_EVENT_START_FILE*/){
+			if(!this.onStartFile ) return event;
+			
+			var data = ..raw.convert(event.data,{long playlistEntryId});
+			this.onStartFile(data.playlistEntryId,data);
+		}
+		elseif(event.id == 8/*_MPV_EVENT_FILE_LOADED*/){
+			if(!this.onFileLoaded ) return event;
+			
+			this.onFileLoaded(event);
+		}
+		elseif(event.id == 1/*_MPV_EVENT_SHUTDOWN*/){
+			if(!this.onShutdown ) return event;
+			
+			this.onShutdown(event);
+		}
+		elseif(event.id == 0x15/*_MPV_EVENT_PLAYBACK_RESTART*/){
+			if(!this.onPlaybackRestart ) return event;
+			
+			this.onPlaybackRestart(event);
+		}
+		elseif(event.id == 0x11/*_MPV_EVENT_VIDEO_RECONFIG*/){
+			if(!this.onVideoReconfig ) return event;
+			
+			this.onVideoReconfig(event);
+		}
+		elseif(event.id == 0x12/*_MPV_EVENT_AUDIO_RECONFIG*/){
+			if(!this.onAudioReconfig ) return event;
+			
+			this.onAudioReconfig(event);
+		}
+		
+		return event;
+	};
+	pumpEvents = function(maxEvents=64){
+		var count = 0;
+		for(i=1,maxEvents){
+			var event = this.waitEvent(0);
+			if(!event.id) break;
+			count++;
+		}
+		return count;
+	};
+	destroy = function(){
+		if(this.context){
+			var ctx = this.context;
+			this.context = null;
+			this.$replies.clear();
+			native.terminateDestroy(ctx);
+		};
+	}
+}
+
+import util.registry;
+if( !_WIN7_LATER ) error("MPV 仅支持WIN7以上操作系统",2);
+
+import mpvPlayer.dll;
+
+namespace mpvPlayer{
+	
+	..string.setenv("HOME",..io.fullpath("/") );
+	..string.setenv("MPV_HOME",..io.fullpath("/") );
+
+	_dllPath = self.dll._path; 
+	api = ..raw.loadDll(_dllPath,"libmpv-2.dll","cdecl");
+	clientApiVersion = api.api("mpv_client_api_version","uint()","cdecl")();
+	if((clientApiVersion >>> 16) != 2) error("mpvPlayer 需要 libmpv client API 2.x",2);
+	
+	version = "2026.03.10";
+	
+	var bind = function(name,sig){ return api.api("mpv_" ++ name,sig,"cdecl"); };
+	native.create = bind("create","ptr()");
+	native.initialize = bind("initialize","int(POINTER)");
+	native.destroy = bind("destroy","void(POINTER)");
+	native.terminateDestroy = bind("terminate_destroy","void(POINTER)");
+	native.errorString = bind("error_string","str(int)");
+	native.setOption = bind("set_option","int(POINTER,string,int,struct)");
+	native.setOptionString = bind("set_option_string","int(POINTER,string,string)");
+	native.command = bind("command","int(POINTER,struct)");
+	native.commandAsync = bind("command_async","int(POINTER,uint64,struct)");
+	native.abortAsyncCommand = bind("abort_async_command","void(POINTER,uint64)");
+	native.observeProperty = bind("observe_property","int(POINTER,uint64,string,int)");
+	native.unobserveProperty = bind("unobserve_property","int(POINTER,uint64)");
+	native.waitEvent = bind("wait_event","ptr(POINTER,double)");
+	native.requestLogMessages = bind("request_log_messages","int(POINTER,string)");
+	native.eventName = bind("event_name","str(int)");
+	native.setProperty = bind("set_property","int(POINTER,string,int,struct)");
+	native.getProperty = bind("get_property","int(POINTER,string,int,struct &)");
+	native.setPropertyString = bind("set_property_string","int(POINTER,string,string)");
+	native.getPropertyString = bind("get_property_string","ptr(POINTER,string)");
+	native.getPropertyOSDString = bind("get_property_osd_string","ptr(POINTER,string)");
+	native.free = bind("free","void(ptr)");
+	
+	typeFormat = {
+		none = 0/*_MPV_FORMAT_NONE*/;
+		string = 1/*_MPV_FORMAT_STRING*/;
+		osdString = 2/*_MPV_FORMAT_OSD_STRING*/;
+		bool = 3/*_MPV_FORMAT_FLAG*/;
+		flag = 3/*_MPV_FORMAT_FLAG*/;
+		int = 3/*_MPV_FORMAT_FLAG*/;
+		long = 4/*_MPV_FORMAT_INT64*/;
+		int64 = 4/*_MPV_FORMAT_INT64*/;
+		double = 5/*_MPV_FORMAT_DOUBLE*/;
+	}
+}
+
+/*
+本软件内置的 libmpv-2.dll（版本 20260301-git-05fac7f）来自： 
+https://github.com/shinchiro/mpv-winbuild-cmake
+受 GNU GPL v3 协议约束。 
+
+对应上游源码：
+- mpv：https://github.com/mpv-player/mpv/tree/05fac7f
+- FFmpeg：https://github.com/FFmpeg/FFmpeg
+
+相关文档：
+http://mpv.io/manual/master/#options
+http://mpv.io/manual/master/#list-of-input-commands
+http://mpv.io/manual/master/#properties
+*/
+
+//@guide [» 使用指南](doc://library/mpvPlayer/index.md) [» UI 范例](file://~/examples/Media/Video/mpvPlayer.aardio)
+
+/**intellisense()
+mpvPlayer = 基于 libmpv 的嵌入式播放器
+mpvPlayer.clientApiVersion = 运行时 client API 版本号，高 16 位为主版本，低 16 位为次版本。
+mpvPlayer.version = 扩展库版本，当前为 "2026.03.10"
+mpvPlayer(.(winform,options) = 在窗体或 custom/static 控件中播放。可选的初始化选项表可覆盖 vo；当前 i686 包默认使用 classic gpu（避开 gpu-next/D3D11 的对齐问题）。
+mpvPlayer() = !stdmpvPlayer.
+end intellisense**/
+
+/**intellisense(!stdmpvPlayer)
+command( = 发送命令
+command(.(->->->) = 发送命令,\n参数为一个或多个字符串参数,非字符串参数自动调用 tostring 转换为字符串\n注意MPV组件的任何函数的字符串参数都是使用UTF8编码，与aardio默认编码一致
+commandAsync( = 异步发送命令
+commandAsync(.(reply,->->->) = 异步发送命令,参数@1指定回调函数,\n其他为一个或多个字符串参数,非字符串参数自动调用tostring转换为字符串\n回调参数为(error,event)
+loadFile( = 加载视频文件
+loadFile(.(filename,mode,options) = 加载视频文件。mode可用 replace、append、insert-next 等；options 为文件局部选项表，例如 {audio="no";pause="yes"}
+loadFileAsync(.(reply,filename,mode,options) = 异步加载视频，回调参数为(error,event)，options 为可选的文件局部选项表
+loadfileAsync(.(reply,filename,mode,options) = loadFileAsync 的兼容旧拼写
+loadSubtitle(.(filename,flag,title,lang) = 加载字幕文件,\n除参数@1用于指定字幕文件路径以外其他参数可选\n其他参数参考函数源码以及MPV文档
+setSubtitle(.(id) = 切换到指定的字幕\n字幕ID使用 getTrackId 函数获取
+pause( = 暂停或取消暂停
+pause(.(paused) = 参数为 true 时暂停,为 false 时继续播放
+isPaused() =  当前是否暂停播放
+seek( = 切换到指定位置播放
+seek(.(pos) = 切换到指定位置播放,参数为秒数
+stop() = 停止播放视频
+screenshotToFile( = 截图
+screenshotToFile(.(filename,flag) =  截图,\n除参数@1用于指定保存文件路径以外其他参数可选\n其他参数参考函数源码以及MPV文档
+setOption( = 设置选项
+setOption(.(name,value) = 设置选项，\n也可以用一个表包含多个键值对用于设置多个选项,\n参考文档 http://mpv.io/manual/master/#options
+setProperty( = 设置属性
+setProperty(.(name,value,format) = 设置属性\n如果值不是一个结构体,可用format指定值类型\nformat可选值为"string","bool","double","long","int",\nformat也可以用数值常量指定类型,参考MPV文档，\n所有可用属性参考文档 http://mpv.io/manual/master/#properties
+setPropertyString(.(name,value) = 以 MPV_FORMAT_STRING 设置属性
+getPropertyString(.(name) = 获取字符串属性并自动释放 libmpv 返回的内存
+getPropertyOSDString(.(name) = 获取 OSD 格式字符串属性并自动释放内存
+getProperty( = 获取属性
+getProperty(.(name,value) = 获取属性\nvalue 参数可以是一个结构体,这时候返回值为结构体\nvalue也可以使用"string","bool","double","long","int"等指定返回值类型,这时候直接返回对应的值\n\n所有可用属性参考文档 http://mpv.io/manual/master/#properties
+getMediaTitle() = 返回视频文件标题
+getVolume() = 返回播放音量
+setVolume(__) = 设置音量，值可以为 0 到 100
+getTimePos() = 获取当前播放位置（秒）
+getDuration() = 获取媒体时长（秒）
+getTrackCount() = 获取轨道数量
+getTrackId(.(索引) = 获取轨道ID
+getTrackType(.(索引) = 获取轨道类型,返回值为字符串\n可能的类型为"video","audio","sub",其中"sub"为加载的字幕
+getTrackSrcId(.(索引) = 获取源文件轨道ID
+getTrackTitle(.(索引) = 获取轨道标题
+getTrackLang(.(索引) = 获取轨道语言
+getTrackDefault (.(索引) = 是否默认轨道
+getTrackForced(.(索引) = 获取轨道强制标识
+getTrackSelected(.(索引) = 获取轨道是否当前选用轨道
+getTrackCodec(.(索引) = 获取轨道解码器名称，例如h264
+getTrackExternal(.(索引) = 获取轨道是否外挂的文件，主要指外挂字幕
+getTrackExternalFile(.(索引) = 获取轨道外挂文件路径
+getTrackFfmpegIndex(.(索引) = 获取轨道FFmpeg索引
+getTrackDecoderDesc(.(索引) = 获取轨道解码成功的友好的解码器名称
+getTrackDemuxSize(.(索引) = 获取轨道大小
+getTrackDemuxChannelCount(.(索引) = 获取通道数
+getTrackDemuxChannels(.(索引) = 获取通道
+getTrackDemuxSamplerate(.(索引) = 获取轨道音频采样率
+getTrackDemuxFps(.(索引) = 获取轨道视频FPS
+getTrackReplaygainTrackPeak(.(索引) = 获取轨道回放增益峰值
+getTrackReplaygainTrackGain(.(索引) = 获取轨道回放增益 
+getTrackReplaygainAlbumPeak(.(索引) = 获取专辑回放增益峰值
+getTrackReplaygainAlbumGain(.(索引) = 获取专辑回放增益峰值
+eventName(.(id) = 使用参数指定的事件 ID 返回事件名称
+requestLogMessages(.(minLevel) = 设置日志信息级别
+observeProperty( = 订阅属性变更事件
+observeProperty(.(name,format,replyUserdata) = 订阅属性变更事件。第三参数会原样出现在 property.replyUserdata
+unobserveProperty(.(replyUserdata) = 取消属性订阅
+abortAsyncCommand(.(replyUserdata) = 取消异步命令
+errorString(.(errorCode) = 将 MPV 错误码转换为错误文本
+pumpEvents(.(maxEvents) = 非阻塞分发多个待处理事件
+waitEvent( = 等待视频播放器事件
+waitEvent(.(timeout) = 等待视频播放器事件\n参数指定超时秒数,如果在界面线程中建议指定为0\n返回的 event.id为0时为无效事件\n此函数也负责触发对象的默认事件，例如onPropertyChange,onEndFile等等\n通常应当在窗口定时器中持续调用此事件
+destroy() = 释放对象。\n在窗口关闭时会自动调用此函数
+end intellisense**/
+
+ /**intellisense()
+_MPV_FORMAT_NONE=@0/*_MPV_FORMAT_NONE*/
+_MPV_FORMAT_STRING=@1/*_MPV_FORMAT_STRING*/
+_MPV_FORMAT_OSD_STRING=@2/*_MPV_FORMAT_OSD_STRING*/
+_MPV_FORMAT_FLAG=@3/*_MPV_FORMAT_FLAG*/
+_MPV_FORMAT_INT64=@4/*_MPV_FORMAT_INT64*/
+_MPV_FORMAT_DOUBLE=@5/*_MPV_FORMAT_DOUBLE*/
+_MPV_FORMAT_NODE=@6/*_MPV_FORMAT_NODE*/
+_MPV_FORMAT_NODE_ARRAY=@7/*_MPV_FORMAT_NODE_ARRAY*/
+_MPV_FORMAT_NODE_MAP=@8/*_MPV_FORMAT_NODE_MAP*/
+_MPV_FORMAT_BYTE_ARRAY=@9/*_MPV_FORMAT_BYTE_ARRAY*/
+_MPV_EVENT_NONE=@0/*_MPV_EVENT_NONE*/
+_MPV_EVENT_SHUTDOWN=@1/*_MPV_EVENT_SHUTDOWN*/
+_MPV_EVENT_LOG_MESSAGE=@2/*_MPV_EVENT_LOG_MESSAGE*/
+_MPV_EVENT_GET_PROPERTY_REPLY=@3/*_MPV_EVENT_GET_PROPERTY_REPLY*/
+_MPV_EVENT_SET_PROPERTY_REPLY=@4/*_MPV_EVENT_SET_PROPERTY_REPLY*/
+_MPV_EVENT_COMMAND_REPLY=@5/*_MPV_EVENT_COMMAND_REPLY*/
+_MPV_EVENT_START_FILE=@6/*_MPV_EVENT_START_FILE*/
+_MPV_EVENT_END_FILE=@7/*_MPV_EVENT_END_FILE*/
+_MPV_EVENT_FILE_LOADED=@8/*_MPV_EVENT_FILE_LOADED*/
+_MPV_EVENT_IDLE=@0xB/*_MPV_EVENT_IDLE*/
+_MPV_EVENT_TICK=@0xE/*_MPV_EVENT_TICK*/
+_MPV_EVENT_CLIENT_MESSAGE=@0x10/*_MPV_EVENT_CLIENT_MESSAGE*/
+_MPV_EVENT_VIDEO_RECONFIG=@0x11/*_MPV_EVENT_VIDEO_RECONFIG*/
+_MPV_EVENT_AUDIO_RECONFIG=@0x12/*_MPV_EVENT_AUDIO_RECONFIG*/
+_MPV_EVENT_SEEK=@0x14/*_MPV_EVENT_SEEK*/
+_MPV_EVENT_PLAYBACK_RESTART=@0x15/*_MPV_EVENT_PLAYBACK_RESTART*/
+_MPV_EVENT_PROPERTY_CHANGE=@0x16/*_MPV_EVENT_PROPERTY_CHANGE*/
+_MPV_EVENT_QUEUE_OVERFLOW=@0x18/*_MPV_EVENT_QUEUE_OVERFLOW*/
+_MPV_END_FILE_REASON_EOF=@0/*_MPV_END_FILE_REASON_EOF*/
+_MPV_END_FILE_REASON_STOP=@2/*_MPV_END_FILE_REASON_STOP*/
+_MPV_END_FILE_REASON_QUIT=@3/*_MPV_END_FILE_REASON_QUIT*/
+_MPV_END_FILE_REASON_ERROR=@4/*_MPV_END_FILE_REASON_ERROR*/
+_MPV_END_FILE_REASON_REDIRECT=@5/*_MPV_END_FILE_REASON_REDIRECT*/
+end intellisense**/

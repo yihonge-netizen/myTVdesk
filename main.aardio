@@ -1,0 +1,110 @@
+import win.ui;
+import web.view;
+import JSON;
+import wsock.tcp.simpleHttpServer;
+import myTVdesk.player;
+
+/*DSG{{*/
+mainForm = win.form(text="myTVdesk";right=1280;bottom=800;bgcolor=0x12161F;border="none")
+mainForm.add(
+	videoHost={cls="static";left=0;top=0;right=1280;bottom=800;dl=1;dt=1;dr=1;db=1;bgcolor=0x000000;z=1}
+)
+/*}}*/
+
+overlayForm = win.form(text="myTVdesk UI";right=1280;bottom=800;bgcolor=0x000000;border="none";exmode="toolwindow";parent=mainForm)
+
+var player = null;
+try {
+	player = myTVdesk.player.create(mainForm.videoHost);
+}
+catch(e) {
+	player = null;
+}
+
+var syncOverlay = function() {
+	var rc = mainForm.getRect(true);
+	::User32.SetWindowPos(overlayForm.hwnd,0,rc.left,rc.top,rc.width(),rc.height(),0x0010 | 0x0040);
+}
+
+::User32.SetWindowLong(overlayForm.hwnd,-8 /* GWL_HWNDPARENT */,mainForm.hwnd);
+
+var wb = web.view(overlayForm);
+wb.defaultBackgroundColor = 0x00000000;
+
+wb.external = {
+	winMinimize = function() {
+		mainForm.hitMin();
+	};
+	winMaximize = function() {
+		mainForm.hitMax();
+	};
+	winClose = function() {
+		mainForm.close();
+	};
+	winDrag = function() {
+		mainForm.hitCaption();
+	};
+	playerAvailable = function() {
+		return player !== null;
+	};
+	playStream = function(url,headersJson) {
+		if(!player) return false;
+		return myTVdesk.player.play(player,url,headersJson);
+	};
+	togglePause = function() {
+		if(player) return player.pause();
+		return null;
+	};
+	seek = function(seconds) {
+		if(player) return player.seek(seconds,"relative");
+		return null;
+	};
+	setVolume = function(volume) {
+		if(player) return player.setVolume(tonumber(volume));
+		return null;
+	};
+	setSpeed = function(speed) {
+		if(player) return player.setProperty("speed",tostring(speed),"string");
+		return null;
+	};
+	stopPlay = function() {
+		if(player) return player.stop();
+		return null;
+	};
+	fetchDemoPosts = function(category) {
+		var list = {
+			{vod_id="1";vod_name="星际穿越";vod_pic="https://picsum.photos/seed/mytvdesk1/360/540";vod_remarks="4K HDR";vod_year="2014";vod_area="美国"};
+			{vod_id="2";vod_name="沙丘：第二部";vod_pic="https://picsum.photos/seed/mytvdesk2/360/540";vod_remarks="杜比视界";vod_year="2024";vod_area="美国"};
+			{vod_id="3";vod_name="流浪地球";vod_pic="https://picsum.photos/seed/mytvdesk3/360/540";vod_remarks="全30集";vod_year="2023";vod_area="中国大陆"};
+			{vod_id="4";vod_name="银翼杀手 2049";vod_pic="https://picsum.photos/seed/mytvdesk4/360/540";vod_remarks="1080P";vod_year="2017";vod_area="美国"};
+			{vod_id="5";vod_name="三体";vod_pic="https://picsum.photos/seed/mytvdesk5/360/540";vod_remarks="精选版";vod_year="2023";vod_area="中国大陆"};
+			{vod_id="6";vod_name="阿凡达：水之道";vod_pic="https://picsum.photos/seed/mytvdesk6/360/540";vod_remarks="IMAX";vod_year="2022";vod_area="美国"};
+		};
+		return JSON.stringify({category=category;list=list});
+	};
+}
+
+mainForm.wndproc = function(hwnd,message,wParam,lParam) {
+	if(message == 0x0003 /* WM_MOVE */ || message == 0x0005 /* WM_SIZE */) {
+		if(wParam == 1 /* SIZE_MINIMIZED */) {
+			overlayForm.show(false);
+		}
+		else {
+			overlayForm.show(true);
+			syncOverlay();
+		}
+	}
+}
+
+mainForm.onDestroy = function() {
+	if(player) player.destroy();
+}
+
+var pageUrl = wsock.tcp.simpleHttpServer.startUrl("/res/index.html");
+wb.go(pageUrl);
+
+mainForm.show();
+overlayForm.show();
+syncOverlay();
+
+win.loopMessage();

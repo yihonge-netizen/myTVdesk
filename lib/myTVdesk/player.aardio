@@ -1,0 +1,39 @@
+namespace myTVdesk.player;
+
+var mpvAvailable = ..io.exist(..io.fullpath("/bin/libmpv-2.dll"),0);
+if(mpvAvailable) import mpvPlayer;
+
+create = function(host) {
+	if(!mpvAvailable) return null;
+	return ..mpvPlayer(host,{
+		vo="gpu";
+		hwdec="auto-safe";
+		["force-window"]="immediate";
+		keep_open="yes";
+		["input-default-bindings"]="no";
+		["input-vo-keyboard"]="no";
+	});
+}
+
+play = function(player,url,headersJson) {
+	if(!player || !url || !#url) return false;
+
+	if(headersJson && #headersJson) {
+		var headers = ..JSON.tryParse(headersJson);
+		if(type(headers) == type.table) {
+			if(headers["User-Agent"]) {
+				player.setPropertyString("user-agent",tostring(headers["User-Agent"]));
+			}
+
+			var headerFields = {};
+			for(k,v in headers) {
+				if(k != "User-Agent") ..table.push(headerFields,tostring(k) ++ ": " ++ tostring(v));
+			}
+			if(#headerFields) {
+				player.setPropertyString("http-header-fields",..string.join(headerFields,","));
+			}
+		}
+	}
+
+	return player.loadFile(url,"replace") >= 0;
+}

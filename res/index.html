@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="tvbox">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>myTVdesk</title>
+  <style>
+    :root,[data-theme="tvbox"]{
+      --canvas:#12161f;--surface:rgba(27,34,48,.92);--card:#1b2230;
+      --primary:#f1f5f9;--secondary:#94a3b8;--accent:#38bdf8;
+      --glow:rgba(56,189,248,.55);--radius:10px;--blur:12px;
+    }
+    [data-theme="infuse"]{
+      --canvas:#0b0d10;--surface:rgba(20,23,29,.72);--card:#151820;
+      --primary:#fff;--secondary:#8e95a5;--accent:#ff6b4a;
+      --glow:rgba(255,107,74,.35);--radius:12px;--blur:24px;
+    }
+    [data-theme="plex"]{
+      --canvas:#18181b;--surface:rgba(39,39,42,.88);--card:#27272a;
+      --primary:#fafafa;--secondary:#a1a1aa;--accent:#e5a00d;
+      --glow:rgba(229,160,13,.45);--radius:8px;--blur:16px;
+    }
+    [data-theme="apple"]{
+      --canvas:#f5f5f7;--surface:rgba(255,255,255,.78);--card:#fff;
+      --primary:#1d1d1f;--secondary:#6e6e73;--accent:#0071e3;
+      --glow:rgba(0,113,227,.35);--radius:14px;--blur:28px;
+    }
+    *{box-sizing:border-box}
+    html,body{width:100%;height:100%;margin:0;overflow:hidden}
+    body{
+      background:var(--canvas);color:var(--primary);
+      font-family:"Segoe UI","Microsoft YaHei",sans-serif;
+      user-select:none;transition:background .25s,color .25s;
+    }
+    body.theater-mode{background:transparent}
+    button{font:inherit;color:inherit}
+    .shell{height:100%;display:flex;flex-direction:column}
+    .topbar{
+      height:56px;padding:0 20px;display:flex;align-items:center;
+      justify-content:space-between;flex-shrink:0;
+      background:var(--surface);backdrop-filter:blur(var(--blur)) saturate(160%);
+      border-bottom:1px solid rgba(128,128,128,.12);
+      -webkit-app-region:drag;
+    }
+    .topbar button,.topbar nav,.topbar .theme-switch{ -webkit-app-region:no-drag }
+    .left,.right,.nav,.theme-switch,.window-actions{display:flex;align-items:center}
+    .left,.right{gap:10px}.nav{gap:4px}.window-actions{gap:4px}
+    .pill{
+      border:0;border-radius:999px;padding:8px 12px;cursor:pointer;
+      background:transparent;opacity:.72
+    }
+    .pill.active,.pill:hover,.accent{opacity:1;background:var(--accent);color:#fff}
+    .theme-switch{
+      border:1px solid rgba(128,128,128,.16);border-radius:999px;padding:3px;
+      background:rgba(128,128,128,.08)
+    }
+    .theme-switch .pill{padding:6px 9px;font-size:12px}
+    .window-button{width:32px;height:32px;border:0;border-radius:8px;background:transparent;cursor:pointer}
+    .window-button:hover{background:rgba(128,128,128,.16)}
+    .window-button.close:hover{background:#ef4444;color:#fff}
+    .subbar{
+      height:48px;padding:0 24px;display:flex;align-items:center;
+      gap:28px;border-bottom:1px solid rgba(128,128,128,.12);flex-shrink:0
+    }
+    .category{border:0;background:none;padding:8px 0;cursor:pointer;color:var(--secondary)}
+    .category.active{color:var(--accent)}
+    .category.active:after{content:"";display:block;height:2px;margin-top:6px;background:var(--accent);border-radius:2px}
+    main{flex:1;padding:20px 24px;overflow-y:auto}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}
+    .card{
+      min-width:0;background:var(--card);border:2px solid transparent;border-radius:var(--radius);
+      overflow:hidden;cursor:pointer;transition:.22s cubic-bezier(.2,.8,.2,1)
+    }
+    .card:hover,.card.focused{
+      transform:scale(1.045);border-color:var(--accent);
+      box-shadow:0 12px 28px -6px rgba(0,0,0,.45),0 0 16px var(--glow);z-index:2
+    }
+    .poster{aspect-ratio:2/3;position:relative;background:rgba(0,0,0,.2)}
+    .poster img{width:100%;height:100%;object-fit:cover}
+    .badge{position:absolute;top:8px;right:8px;padding:4px 7px;border-radius:6px;font-size:11px;background:rgba(0,0,0,.68);color:#fff}
+    .meta{padding:10px}.title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .sub{margin-top:4px;font-size:12px;color:var(--secondary)}
+    .player-ui{position:fixed;inset:0;display:none;z-index:20}
+    .player-ui.visible{display:block}
+    .hud{
+      position:absolute;left:18px;right:18px;bottom:18px;height:58px;
+      display:flex;align-items:center;gap:10px;padding:0 14px;
+      background:var(--surface);backdrop-filter:blur(var(--blur));border:1px solid rgba(128,128,128,.18);
+      border-radius:14px
+    }
+    .hud button{border:0;background:rgba(128,128,128,.12);height:34px;border-radius:8px;padding:0 12px;cursor:pointer}
+    .hud input{flex:1;accent-color:var(--accent)}
+    ::-webkit-scrollbar{width:6px;height:6px}
+    ::-webkit-scrollbar-thumb{background:rgba(148,163,184,.3);border-radius:99px}
+  </style>
+</head>
+<body>
+  <div class="shell" id="libraryView">
+    <header class="topbar">
+      <div class="left">
+        <button class="pill active" id="sourceButton">未配置站源</button>
+        <nav class="nav" id="nav"></nav>
+      </div>
+      <div class="right">
+        <div class="theme-switch" id="themeSwitch"></div>
+        <div class="window-actions">
+          <button class="window-button" onclick="aardio.winMinimize()">—</button>
+          <button class="window-button" onclick="aardio.winMaximize()">□</button>
+          <button class="window-button close" onclick="aardio.winClose()">×</button>
+        </div>
+      </div>
+    </header>
+    <div class="subbar" id="categories"></div>
+    <main><div class="grid" id="grid"></div></main>
+  </div>
+  <div class="player-ui" id="playerUi">
+    <div class="hud">
+      <button onclick="aardio.togglePause()">播放/暂停</button>
+      <button onclick="aardio.seek(-10)">-10 秒</button>
+      <input id="timeline" type="range" min="0" max="100" value="0">
+      <button onclick="aardio.seek(10)">+10 秒</button>
+      <button onclick="closePlayer()">退出播放</button>
+    </div>
+  </div>
+  <script>
+    const themes=[
+      ["tvbox","TVBox"],["infuse","Infuse"],["plex","Plex"],["apple","Apple TV"]
+    ];
+    const nav=["发现","直播","搜索","历史","收藏","设置"];
+    const categories=["精选推荐","电影","连续剧","综艺","动漫","纪录片"];
+    const navEl=document.getElementById("nav");
+    const categoryEl=document.getElementById("categories");
+    const themeEl=document.getElementById("themeSwitch");
+    let activeNav="发现",activeCategory="精选推荐";
+
+    nav.forEach(name=>{
+      const button=document.createElement("button");
+      button.className="pill"+(name===activeNav?" active":"");
+      button.textContent=name;
+      button.onclick=()=>{activeNav=name;renderNav();};
+      navEl.appendChild(button);
+    });
+    function renderNav(){
+      [...navEl.children].forEach((button,index)=>{
+        button.className="pill"+(nav[index]===activeNav?" active":"");
+      });
+    }
+    categories.forEach(name=>{
+      const button=document.createElement("button");
+      button.className="category"+(name===activeCategory?" active":"");
+      button.textContent=name;
+      button.onclick=()=>{activeCategory=name;renderCategories();loadPosts();};
+      categoryEl.appendChild(button);
+    });
+    function renderCategories(){
+      [...categoryEl.children].forEach((button,index)=>{
+        button.className="category"+(categories[index]===activeCategory?" active":"");
+      });
+    }
+    themes.forEach(([id,label])=>{
+      const button=document.createElement("button");
+      button.className="pill";
+      button.textContent=label;
+      button.dataset.theme=id;
+      button.onclick=()=>setTheme(id);
+      themeEl.appendChild(button);
+    });
+    function setTheme(id){
+      document.documentElement.dataset.theme=id;
+      [...themeEl.children].forEach(button=>{
+        button.classList.toggle("active",button.dataset.theme===id);
+      });
+    }
+    setTheme("tvbox");
+
+    async function loadPosts(){
+      const raw=await aardio.fetchDemoPosts(activeCategory);
+      const data=typeof raw==="string"?JSON.parse(raw):raw;
+      const grid=document.getElementById("grid");
+      grid.replaceChildren();
+      data.list.forEach(item=>{
+        const card=document.createElement("div");
+        card.className="card";
+        card.innerHTML=`
+          <div class="poster">
+            <img src="${item.vod_pic}" alt="${item.vod_name}">
+            <span class="badge">${item.vod_remarks}</span>
+          </div>
+          <div class="meta">
+            <div class="title">${item.vod_name}</div>
+            <div class="sub">${item.vod_year} · ${item.vod_area}</div>
+          </div>`;
+        card.onclick=()=>openPlayer(item);
+        card.onmouseenter=()=>{
+          document.querySelectorAll(".card").forEach(x=>x.classList.remove("focused"));
+          card.classList.add("focused");
+        };
+        grid.appendChild(card);
+      });
+    }
+    function openPlayer(item){
+      document.body.classList.add("theater-mode");
+      document.getElementById("libraryView").style.display="none";
+      document.getElementById("playerUi").classList.add("visible");
+      const available=aardio.playerAvailable();
+      if(!available)return;
+      aardio.playStream("",null);
+    }
+    function closePlayer(){
+      aardio.stopPlay();
+      document.getElementById("playerUi").classList.remove("visible");
+      document.getElementById("libraryView").style.display="";
+      document.body.classList.remove("theater-mode");
+    }
+    document.addEventListener("keydown",event=>{
+      if(event.key==="Escape"&&document.getElementById("playerUi").classList.contains("visible"))closePlayer();
+      if(event.key==="ArrowLeft")aardio.seek(-10);
+      if(event.key==="ArrowRight")aardio.seek(10);
+      if(event.key===" ")aardio.togglePause();
+    });
+    loadPosts();
+  </script>
+</body>
+</html>
