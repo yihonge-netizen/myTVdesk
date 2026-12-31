@@ -332,6 +332,7 @@
     .source-name { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
     .source-type { color: var(--muted); font-size: 11px; }
     .source-state { color: var(--accent); font-size: 11px; }
+    .source-empty { margin: 0; padding: 9px 10px; color: var(--muted); font-size: 12px; }
     .source-panel-footer { border-block-start: 1px solid var(--line); color: var(--muted); font-size: 11px; }
     .source-panel-footer .icon-button { min-inline-size: 30px; min-block-size: 30px; padding: 4px; }
     .source-manage {
@@ -568,7 +569,8 @@
       box-shadow: var(--shadow);
     }
 
-    .dialog::backdrop { background: rgb(0 0 0 / 58%); backdrop-filter: blur(3px); }
+    .dialog:modal { overscroll-behavior: contain; }
+    .dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgb(0 0 0 / 58%); backdrop-filter: blur(3px); }
     .dialog-content { padding: 20px; }
     .dialog-title { font-size: 18px; font-weight: 650; }
     .dialog-subtitle { margin: 5px 0 19px; color: var(--muted); font-size: 12px; }
@@ -577,6 +579,35 @@
     .settings-row select { min-block-size: 36px; padding: 5px 29px 5px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-soft); color: var(--text); }
     .settings-close { display: flex; justify-content: flex-end; margin-block-start: 18px; }
     .settings-close button { min-inline-size: 90px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 650; }
+    .source-dialog { inline-size: min(720px, calc(100vw - 32px)); }
+    .source-dialog-content { display: grid; gap: 13px; }
+    .source-dialog-head, .source-dialog-actions, .source-selectors { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .source-dialog-head .dialog-subtitle { margin-block-end: 0; }
+    .source-dialog-section { display: grid; gap: 8px; padding-block-start: 12px; border-block-start: 1px solid var(--line); }
+    .source-dialog-section label, .source-selectors label { color: var(--muted); font-size: 12px; }
+    .source-dialog input, .source-dialog textarea, .source-dialog select {
+      inline-size: 100%; min-block-size: 38px; padding: 8px 10px; border: 1px solid var(--line);
+      border-radius: 8px; background: var(--surface-soft); color: var(--text);
+    }
+    .source-dialog textarea { min-block-size: 112px; resize: vertical; }
+    .source-dialog-actions button {
+      min-block-size: 36px; padding: 6px 12px; border: 1px solid var(--line);
+      border-radius: 8px; background: var(--surface-raised); color: var(--text);
+    }
+    .source-dialog-actions .primary-action { border-color: transparent; background: var(--accent); color: var(--accent-ink); font-weight: 650; }
+    .source-dialog-actions button:disabled { cursor: wait; opacity: .6; }
+    .source-selectors { justify-content: flex-start; }
+    .source-selectors label { display: grid; min-inline-size: 0; flex: 1; gap: 5px; }
+    .source-results { display: grid; gap: 8px; min-block-size: 72px; max-block-size: 220px; overflow: auto; padding: 0; list-style: none; scrollbar-width: none; }
+    .source-site { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft); }
+    .source-site-copy { display: grid; min-inline-size: 0; }
+    .source-site-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+    .source-site-meta { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
+    .source-site-status { flex: none; color: var(--accent); font-size: 10px; }
+    .source-site.unsupported { border-color: color-mix(in srgb, var(--line) 70%, transparent); background: color-mix(in srgb, var(--surface-soft) 65%, #000); color: var(--muted); }
+    .source-site.unsupported .source-site-status { color: var(--warning); }
+    .source-dialog-status { min-block-size: 20px; margin: 0; color: var(--muted); font-size: 11px; }
+    .source-dialog-status[data-error="true"] { color: var(--warning); }
     .toast {
       position: fixed;
       z-index: 20;
@@ -733,28 +764,20 @@
           <aside class="source-panel" id="sourcePanel" aria-labelledby="sourceTitle">
             <div class="source-panel-header">
               <div>
-                <h2 id="sourceTitle">数据源</h2>
-                <p>本地演示 · 未配置真实接口</p>
+                <h2 id="sourceTitle">站点接口</h2>
+                <p id="sourcePanelStatus">尚未导入 TVBox 配置</p>
               </div>
               <button class="icon-button" id="sourceClose" type="button" aria-label="收起数据源">
                 <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
               </button>
             </div>
-            <div class="source-list" id="sourceList" aria-label="演示数据源">
-              <button class="source-current" type="button" aria-pressed="true" data-source="海岸影视">
-                <span class="source-badge">海</span><span class="source-copy"><span class="source-name">海岸影视</span><span class="source-type">影视 · 演示源</span></span><span class="source-state">当前</span>
-              </button>
-              <button class="source-current" type="button" aria-pressed="false" data-source="星河片库">
-                <span class="source-badge">星</span><span class="source-copy"><span class="source-name">星河片库</span><span class="source-type">影视 · 演示源</span></span>
-              </button>
-              <button class="source-current" type="button" aria-pressed="false" data-source="本地媒体">
-                <span class="source-badge">本</span><span class="source-copy"><span class="source-name">本地媒体</span><span class="source-type">文件 · 演示源</span></span>
-              </button>
+            <div class="source-list" id="sourceList" aria-label="已导入的数据源" aria-live="polite">
+              <p class="source-empty">尚未导入配置。</p>
               <button class="source-manage" id="sourceManage" type="button">管理数据源</button>
             </div>
             <div class="source-panel-footer">
-              <span>JAR 源暂不支持</span>
-              <span>演示模式</span>
+              <span>安卓 JAR 源将置灰</span>
+              <span id="sourceCount">0 个配置</span>
             </div>
           </aside>
           <section class="catalog" aria-labelledby="catalogTitle">
@@ -876,6 +899,61 @@
       <div class="settings-close"><button id="settingsClose" type="button">完成</button></div>
     </div>
   </dialog>
+  <dialog class="dialog source-dialog" id="sourceManageDialog" aria-labelledby="sourceManageTitle">
+    <div class="dialog-content source-dialog-content">
+      <div class="source-dialog-head">
+        <div>
+          <h1 class="dialog-title" id="sourceManageTitle">导入 TVBox 配置</h1>
+          <p class="dialog-subtitle">支持网络订阅、本地 JSON 文件与粘贴文本；安卓 JAR 源将标记为暂不支持。</p>
+        </div>
+        <button class="icon-button" id="sourceManageClose" type="button" aria-label="关闭数据源管理">关闭</button>
+      </div>
+      <div class="source-dialog-section">
+        <label for="sourceNameInput">配置名称</label>
+        <input id="sourceNameInput" type="text" maxlength="80" placeholder="可选，例如：我的影视源" autocomplete="off">
+      </div>
+      <div class="source-dialog-section">
+        <label for="sourceUrlInput">网络订阅地址</label>
+        <input id="sourceUrlInput" type="url" inputmode="url" placeholder="https://example.com/tvbox.json" autocomplete="url">
+        <div class="source-dialog-actions">
+          <span></span>
+          <button class="primary-action" id="importUrlButton" type="button">导入网络订阅</button>
+        </div>
+      </div>
+      <div class="source-dialog-section">
+        <span class="source-type">本地文件</span>
+        <div class="source-dialog-actions">
+          <span>选择 .json 或 .txt 配置文件</span>
+          <button id="importFileButton" type="button">选择文件并导入</button>
+        </div>
+      </div>
+      <div class="source-dialog-section">
+        <label for="sourceTextInput">粘贴 JSON 配置</label>
+        <textarea id="sourceTextInput" spellcheck="false" placeholder='{"sites":[...]}'></textarea>
+        <div class="source-dialog-actions">
+          <span></span>
+          <button class="primary-action" id="importTextButton" type="button">解析并导入</button>
+        </div>
+      </div>
+      <div class="source-dialog-section">
+        <div class="source-selectors">
+          <label id="savedSourceLabel" hidden>已保存配置
+            <select id="savedSourceSelect" aria-label="已保存配置"></select>
+          </label>
+          <label id="repositorySelectLabel" hidden>仓库
+            <select id="repositorySelect" aria-label="仓库"></select>
+          </label>
+          <label id="lineSelectLabel" hidden>线路
+            <select id="lineSelect" aria-label="线路"></select>
+          </label>
+        </div>
+        <ul class="source-results" id="importedSites" aria-label="站点列表" aria-live="polite">
+          <li class="source-empty">导入配置后显示站点及兼容状态。</li>
+        </ul>
+      </div>
+      <p class="source-dialog-status" id="sourceDialogStatus" role="status" aria-live="polite"></p>
+    </div>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <script>
     (() => {
@@ -902,9 +980,12 @@
       const headerSearch = document.querySelector("#headerSearch");
       const toast = document.querySelector("#toast");
       const settingsDialog = document.querySelector("#settingsDialog");
+      const sourceManageDialog = document.querySelector("#sourceManageDialog");
       const themeSelect = document.querySelector("#themeSelect");
       const topbar = document.querySelector(".topbar");
       let items = fallbackItems;
+      let importedSources = [];
+      let currentSource = null;
       let category = "全部";
       let activeItem = null;
       let returnFocus = null;
@@ -925,6 +1006,15 @@
         if (!bridge || typeof bridge[method] !== "function") return false;
         await bridge[method]();
         return true;
+      }
+
+      async function invokeSourceBridge(method, ...args) {
+        const bridge = window.aardio;
+        if (!bridge || typeof bridge[method] !== "function") {
+          throw new Error("数据源功能仅在 aardio 桌面应用中可用。");
+        }
+        const result = await bridge[method](...args);
+        return typeof result === "string" ? JSON.parse(result) : result;
       }
 
       async function callWindowControl(method) {
@@ -1010,6 +1100,259 @@
           });
         }
         document.querySelector("#catalogStatus").textContent = `显示 ${visibleItems.length} 部 · 当前为本地演示数据`;
+      }
+
+      function renderSourcePanel() {
+        const list = document.querySelector("#sourceList");
+        const manageButton = document.querySelector("#sourceManage");
+        list.replaceChildren();
+        if (!importedSources.length) {
+          const empty = document.createElement("p");
+          empty.className = "source-empty";
+          empty.textContent = "尚未导入配置。";
+          list.append(empty);
+        } else {
+          importedSources.forEach((source) => {
+            const button = document.createElement("button");
+            button.className = "source-current";
+            button.type = "button";
+            button.setAttribute("aria-pressed", String(currentSource && Number(currentSource.id) === Number(source.id)));
+            button.dataset.sourceId = String(source.id);
+            const badge = document.createElement("span");
+            badge.className = "source-badge";
+            badge.textContent = String(source.name || "源").trim().slice(0, 1) || "源";
+            const copy = document.createElement("span");
+            copy.className = "source-copy";
+            const name = document.createElement("span");
+            name.className = "source-name";
+            name.textContent = source.name || "TVBox 配置";
+            const type = document.createElement("span");
+            type.className = "source-type";
+            type.textContent = source.source_kind === "url" ? "网络订阅" : source.source_kind === "file" ? "本地文件" : "粘贴配置";
+            copy.append(name, type);
+            button.append(badge, copy);
+            if (currentSource && Number(currentSource.id) === Number(source.id)) {
+              const state = document.createElement("span");
+              state.className = "source-state";
+              state.textContent = "当前";
+              button.append(state);
+            }
+            list.append(button);
+          });
+        }
+        list.append(manageButton);
+        document.querySelector("#sourcePanelStatus").textContent =
+          importedSources.length ? `已导入 ${importedSources.length} 个 TVBox 配置` : "尚未导入 TVBox 配置";
+        document.querySelector("#sourceCount").textContent = `${importedSources.length} 个配置`;
+      }
+
+      function setImportStatus(message, isError = false) {
+        const status = document.querySelector("#sourceDialogStatus");
+        status.textContent = message || "";
+        status.dataset.error = String(isError);
+      }
+
+      function setSelectOptions(select, entries, selectedIndex, labelFor) {
+        select.replaceChildren();
+        entries.forEach((entry, index) => {
+          const option = document.createElement("option");
+          option.value = String(index + 1);
+          option.textContent = labelFor(entry, index);
+          select.append(option);
+        });
+        select.value = String(Math.min(Math.max(Number(selectedIndex) || 1, 1), entries.length || 1));
+      }
+
+      function renderImportedSites(sites) {
+        const list = document.querySelector("#importedSites");
+        list.replaceChildren();
+        if (!Array.isArray(sites) || !sites.length) {
+          const empty = document.createElement("li");
+          empty.className = "source-empty";
+          empty.textContent = "此线路未包含站点。";
+          list.append(empty);
+          return;
+        }
+        sites.forEach((site) => {
+          const supported = site.supported === true;
+          const item = document.createElement("li");
+          item.className = `source-site${supported ? "" : " unsupported"}`;
+          item.setAttribute("aria-disabled", String(!supported));
+          const copy = document.createElement("span");
+          copy.className = "source-site-copy";
+          const name = document.createElement("span");
+          name.className = "source-site-name";
+          name.textContent = site.name || site.key || "未命名站源";
+          const meta = document.createElement("span");
+          meta.className = "source-site-meta";
+          meta.textContent = `type ${site.type ?? "?"} · ${site.api || "未提供 API"}`;
+          copy.append(name, meta);
+          const status = document.createElement("span");
+          status.className = "source-site-status";
+          status.textContent = supported ? "可用" : site.supportReason || "暂不支持";
+          item.append(copy, status);
+          list.append(item);
+        });
+      }
+
+      function renderCurrentConfig() {
+        if (!currentSource || !Array.isArray(currentSource.repositories)) return;
+        const repositories = currentSource.repositories;
+        const repoLabel = document.querySelector("#repositorySelectLabel");
+        const lineLabel = document.querySelector("#lineSelectLabel");
+        const repoSelect = document.querySelector("#repositorySelect");
+        const lineSelect = document.querySelector("#lineSelect");
+        const repoIndex = Math.min(Math.max(Number(currentSource.selectedRepo) || 1, 1), repositories.length);
+        const repo = repositories[repoIndex - 1];
+        setSelectOptions(repoSelect, repositories, repoIndex, (entry, index) => entry.name || `仓库 ${index + 1}`);
+        repoLabel.hidden = repositories.length < 2;
+        if (!repo || !Array.isArray(repo.lines)) {
+          lineLabel.hidden = true;
+          renderImportedSites([]);
+          return;
+        }
+        const lines = repo.lines;
+        const lineIndex = Math.min(Math.max(Number(currentSource.selectedLine) || 1, 1), lines.length);
+        setSelectOptions(lineSelect, lines, lineIndex, (entry, index) => entry.name || `线路 ${index + 1}`);
+        lineLabel.hidden = lines.length < 2;
+        renderImportedSites(lines[lineIndex - 1] && lines[lineIndex - 1].sites);
+        const warnings = Array.isArray(currentSource.warnings) ? currentSource.warnings : [];
+        const siteCount = lines[lineIndex - 1] && Array.isArray(lines[lineIndex - 1].sites) ? lines[lineIndex - 1].sites.length : 0;
+        const unsupportedCount = (lines[lineIndex - 1] && lines[lineIndex - 1].sites || []).filter((site) => site.supported !== true).length;
+        setImportStatus(`${currentSource.name || "配置"} · ${repo.name || `仓库 ${repoIndex}`} · ${siteCount} 个站点，${unsupportedCount} 个暂不支持${warnings.length ? ` · ${warnings[0]}` : ""}`);
+      }
+
+      async function refreshImportedSources(selectedId) {
+        importedSources = await invokeSourceBridge("listImportedSources") || [];
+        renderSourcePanel();
+        const savedLabel = document.querySelector("#savedSourceLabel");
+        const savedSelect = document.querySelector("#savedSourceSelect");
+        setSelectOptions(savedSelect, importedSources, Math.max(1, importedSources.findIndex((source) => Number(source.id) === Number(selectedId)) + 1),
+          (source) => source.name || "TVBox 配置");
+        savedLabel.hidden = importedSources.length === 0;
+      }
+
+      async function loadSavedSource(sourceId) {
+        const result = await invokeSourceBridge("loadImportedSource", sourceId);
+        if (!result || result.ok !== true || !result.source) throw new Error(result && result.error || "无法加载已保存配置。");
+        currentSource = result.source;
+        document.querySelector("#sourceNameInput").value = currentSource.name || "";
+        renderCurrentConfig();
+        renderSourcePanel();
+      }
+
+      async function acceptImportedConfig(result) {
+        if (!result || result.ok !== true || !result.source) {
+          throw new Error(result && result.error || "配置导入失败。");
+        }
+        currentSource = result.source;
+        await refreshImportedSources(currentSource.id);
+        document.querySelector("#savedSourceSelect").value =
+          String(importedSources.findIndex((source) => Number(source.id) === Number(currentSource.id)) + 1);
+        document.querySelector("#sourceNameInput").value = currentSource.name || "";
+        renderCurrentConfig();
+        renderSourcePanel();
+      }
+
+      async function importTextConfig() {
+        const content = document.querySelector("#sourceTextInput").value;
+        if (!content.trim()) {
+          setImportStatus("请粘贴 TVBox JSON 配置。", true);
+          return;
+        }
+        const button = document.querySelector("#importTextButton");
+        button.disabled = true;
+        setImportStatus("正在解析并保存配置…");
+        try {
+          const result = await invokeSourceBridge("importConfigText", document.querySelector("#sourceNameInput").value, content);
+          await acceptImportedConfig(result);
+          setImportStatus("粘贴配置已导入并保存。");
+        } catch (error) {
+          console.error("Text configuration import failed:", error);
+          setImportStatus(error.message || "配置导入失败。", true);
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      async function importFileConfig() {
+        const button = document.querySelector("#importFileButton");
+        button.disabled = true;
+        setImportStatus("请选择本地 TVBox 配置文件…");
+        try {
+          const result = await invokeSourceBridge("importConfigFile", document.querySelector("#sourceNameInput").value);
+          if (result && result.cancelled) {
+            setImportStatus("");
+            return;
+          }
+          await acceptImportedConfig(result);
+          setImportStatus("本地文件已导入并保存。");
+        } catch (error) {
+          console.error("File configuration import failed:", error);
+          setImportStatus(error.message || "本地文件导入失败。", true);
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      async function pollUrlImport(jobKey) {
+        let finished = false;
+        try {
+          const bridge = window.aardio;
+          const pending = await bridge.getUrlImportResult(jobKey);
+          if (!pending) {
+            window.setTimeout(() => pollUrlImport(jobKey), 350);
+            return;
+          }
+          finished = true;
+          const result = typeof pending === "string" ? JSON.parse(pending) : pending;
+          await acceptImportedConfig(result);
+          setImportStatus("网络订阅已下载、解析并保存。");
+        } catch (error) {
+          finished = true;
+          console.error("URL configuration import failed:", error);
+          setImportStatus(error.message || "网络订阅导入失败。", true);
+        } finally {
+          const button = document.querySelector("#importUrlButton");
+          if (finished) button.disabled = false;
+        }
+      }
+
+      async function importUrlConfig() {
+        const url = document.querySelector("#sourceUrlInput").value.trim();
+        if (!url) {
+          setImportStatus("请输入网络订阅地址。", true);
+          return;
+        }
+        const button = document.querySelector("#importUrlButton");
+        button.disabled = true;
+        setImportStatus("正在下载并递归解析订阅…");
+        try {
+          const jobKey = await window.aardio.beginUrlImport(url, document.querySelector("#sourceNameInput").value);
+          window.setTimeout(() => pollUrlImport(jobKey), 350);
+        } catch (error) {
+          console.error("Unable to start URL import:", error);
+          setImportStatus(error.message || "无法启动订阅导入。", true);
+          button.disabled = false;
+        }
+      }
+
+      async function persistSelection() {
+        if (!currentSource) return;
+        const repoIndex = Number(document.querySelector("#repositorySelect").value) || 1;
+        const lineIndex = Number(document.querySelector("#lineSelect").value) || 1;
+        try {
+          const result = await invokeSourceBridge("selectImportedLine", currentSource.id, repoIndex, lineIndex);
+          if (!result || result.ok !== true) throw new Error(result && result.error || "线路切换失败。");
+          currentSource.repositories = result.repositories;
+          currentSource.selectedRepo = Number(result.selectedRepo);
+          currentSource.selectedLine = Number(result.selectedLine);
+          renderCurrentConfig();
+          await refreshImportedSources(currentSource.id);
+        } catch (error) {
+          console.error("Unable to change source line:", error);
+          setImportStatus(error.message || "线路切换失败。", true);
+        }
       }
 
       function setSourcePanel(open) {
@@ -1148,18 +1491,13 @@
         setItemsFromHost();
       });
       document.querySelector("#sourceList").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-source]");
+        const button = event.target.closest("[data-source-id]");
         if (!button) return;
-        document.querySelectorAll(".source-current").forEach((candidate) => {
-          candidate.setAttribute("aria-pressed", String(candidate === button));
-          const state = candidate.querySelector(".source-state");
-          if (state) state.remove();
+        sourceManageDialog.showModal();
+        loadSavedSource(button.dataset.sourceId).catch((error) => {
+          console.error("Unable to open imported source:", error);
+          setImportStatus(error.message || "无法读取数据源。", true);
         });
-        const state = document.createElement("span");
-        state.className = "source-state";
-        state.textContent = "当前";
-        button.append(state);
-        showToast(`${button.dataset.source} · 本地演示数据源`);
       });
       document.querySelector("#toggleSources").addEventListener("click", () =>
         setSourcePanel(sourcePanel.hidden)
@@ -1168,11 +1506,53 @@
         setSourcePanel(false);
         document.querySelector("#toggleSources").focus();
       });
-      document.querySelector("#sourceManage").addEventListener("click", () =>
-        showToast("数据源管理将在后续版本接入；当前不会请求任何接口。")
-      );
+      document.querySelector("#sourceManage").addEventListener("click", async () => {
+        sourceManageDialog.showModal();
+        setImportStatus("");
+        try {
+          await refreshImportedSources(currentSource && currentSource.id);
+        } catch (error) {
+          console.error("Unable to list imported sources:", error);
+          setImportStatus(error.message || "无法读取已保存配置。", true);
+        }
+      });
+      document.querySelector("#sourceManageClose").addEventListener("click", () => sourceManageDialog.close());
+      document.querySelector("#importUrlButton").addEventListener("click", importUrlConfig);
+      document.querySelector("#importFileButton").addEventListener("click", importFileConfig);
+      document.querySelector("#importTextButton").addEventListener("click", importTextConfig);
+      document.querySelector("#savedSourceSelect").addEventListener("change", () => {
+        const source = importedSources[Number(document.querySelector("#savedSourceSelect").value) - 1];
+        if (!source) return;
+        loadSavedSource(source.id).catch((error) => {
+          console.error("Unable to load saved source:", error);
+          setImportStatus(error.message || "无法加载已保存配置。", true);
+        });
+      });
+      document.querySelector("#repositorySelect").addEventListener("change", () => {
+        if (!currentSource) return;
+        currentSource.selectedRepo = Number(document.querySelector("#repositorySelect").value) || 1;
+        currentSource.selectedLine = 1;
+        renderCurrentConfig();
+        persistSelection();
+      });
+      document.querySelector("#lineSelect").addEventListener("change", () => {
+        if (!currentSource) return;
+        currentSource.selectedLine = Number(document.querySelector("#lineSelect").value) || 1;
+        renderCurrentConfig();
+        persistSelection();
+      });
       document.querySelector("#refreshCatalog").addEventListener("click", () => {
         setItemsFromHost();
+        renderSourcePanel();
+        refreshImportedSources().then(async () => {
+          if (importedSources.length) {
+            const source = importedSources[0];
+            await loadSavedSource(source.id);
+          }
+        }).catch((error) => {
+          console.error("Unable to initialize imported sources:", error);
+          document.querySelector("#sourcePanelStatus").textContent = "无法读取已保存配置";
+        });
         renderCatalog();
         showToast("已刷新本地演示目录");
       });

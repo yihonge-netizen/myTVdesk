@@ -3,19 +3,35 @@ import win.ui.menu;
 import win.util.tray;
 import web.view;
 import JSON;
+import fsys.dlg;
+import myTVdesk.sourceParser;
+import myTVdesk.sourceStore;
 import wsock.tcp.simpleHttpServer;
 import myTVdesk.player;
-
 /*DSG{{*/
-mainForm = win.form(text="myTVdesk";right=1280;bottom=800;bgcolor=0x12161F;border="none")
+mainForm = win.form(text="myTVdesk";right=1199;bottom=727;bgcolor=0x12161F;border="none";composited=1)
 mainForm.add(
-	videoHost={cls="static";left=0;top=0;right=1280;bottom=800;dl=1;dt=1;dr=1;db=1;bgcolor=0x000000;z=1}
+videoHost={cls="static";left=-80;top=-72;right=1200;bottom=728;anchors={left=1;top=1;right=1;bottom=1};bgcolor=0x000000;z=1}
 )
 /*}}*/
 
 overlayForm = win.form(text="myTVdesk UI";right=1280;bottom=800;bgcolor=0x000000;border="none";exmode="toolwindow";parent=mainForm)
 
 var player = null;
+var importJobCounter = 0;
+var persistImportedConfig = function(config) {
+	var sourceId,err = myTVdesk.sourceStore.saveSource(config);
+	if(!sourceId) return JSON.stringify({ok=false;error=err ? tostring(err) : "无法保存数据源。"});
+	config.id = sourceId;
+	return JSON.stringify({ok=true;source=config});
+}
+
+var saveImportedText = function(name,content,sourceUrl,sourceKind) {
+	var config,err = myTVdesk.sourceParser.importConfig(content,name,sourceUrl,sourceKind);
+	if(!config) return JSON.stringify({ok=false;error=err ? tostring(err) : "配置解析失败。"});
+	return persistImportedConfig(config);
+}
+
 try {
 	player = myTVdesk.player.create(mainForm.videoHost);
 }
@@ -88,6 +104,75 @@ wb.external = {
 	playStream = function(url,headersJson) {
 		if(!player) return false;
 		return myTVdesk.player.play(player,url,headersJson);
+	};
+	listImportedSources = function() {
+		return JSON.stringify(myTVdesk.sourceStore.listSources());
+	};
+	loadImportedSource = function(sourceId) {
+		var config,err = myTVdesk.sourceStore.getSource(sourceId);
+		if(!config) return JSON.stringify({ok=false;error=err ? tostring(err) : "无法读取数据源。"});
+		return JSON.stringify({ok=true;source=config});
+	};
+	selectImportedLine = function(sourceId,repoIndex,lineIndex) {
+		var ok,err = myTVdesk.sourceStore.setSelection(sourceId,repoIndex,lineIndex);
+		if(!ok) return JSON.stringify({ok=false;error=err ? tostring(err) : "无法切换线路。"});
+		var config,loadErr = myTVdesk.sourceStore.getSource(sourceId);
+		if(!config) return JSON.stringify({ok=false;error=loadErr ? tostring(loadErr) : "无法读取数据源。"});
+		return JSON.stringify({
+			ok=true;
+			repositories=config.repositories;
+			selectedRepo=repoIndex;
+			selectedLine=lineIndex;
+		});
+	};
+	importConfigText = function(name,content) {
+		return saveImportedText(name,content,null,"text");
+	};
+	importConfigFile = function(name) {
+		var path = fsys.dlg.open("TVBox 配置文件|*.json;*.txt|所有文件|*.*||","选择 TVBox 配置文件");
+		if(!path) return JSON.stringify({ok=false;cancelled=true});
+		var content,err = string.load(path);
+		if(!content) return JSON.stringify({ok=false;error="读取文件失败：" ++ (err ? tostring(err) : path)});
+		return saveImportedText(name,content,path,"file");
+	};
+	beginUrlImport = function(url,name) {
+		importJobCounter++;
+		var jobKey = "myTVdesk.tvbox.import." ++ importJobCounter;
+		thread.invoke(function(key,sourceUrl,sourceName) {
+			import JSON;
+			import myTVdesk.sourceParser;
+			import myTVdesk.sourceStore;
+			var result;
+			try {
+				var config,err = myTVdesk.sourceParser.importUrl(sourceUrl,sourceName);
+				if(!config) result = {ok=false;error=err ? tostring(err) : "订阅下载或解析失败。"};
+				else {
+					var sourceId,saveErr = myTVdesk.sourceStore.saveSource(config);
+					if(sourceId) {
+						config.id = sourceId;
+						result = {ok=true;source=config};
+					}
+					else result = {ok=false;error=saveErr ? tostring(saveErr) : "无法保存数据源。"};
+				}
+			}
+			catch(e) {
+				result = {ok=false;error="订阅导入失败：" ++ tostring(e)};
+			}
+			thread.set(key,JSON.stringify(result));
+		},jobKey,url,name);
+		return jobKey;
+	};
+	getUrlImportResult = function(jobKey) {
+		var result = thread.get(tostring(jobKey));
+		if(result) {
+			thread.set(tostring(jobKey),null);
+			return result;
+		}
+		return "";
+	};
+	deleteImportedSource = function(sourceId) {
+		myTVdesk.sourceStore.deleteSource(sourceId);
+		return true;
 	};
 	togglePause = function() {
 		if(player) return player.pause();

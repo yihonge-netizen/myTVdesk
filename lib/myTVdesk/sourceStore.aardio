@@ -1,0 +1,106 @@
+import JSON;
+import sqlite;
+import string;
+
+namespace myTVdesk.sourceStore;
+
+var databasePath = function() {
+	var directory = ..io.appData("myTVdesk/");
+	..io.createDir(directory);
+	return directory ++ "sources.sqlite";
+}
+
+var openDatabase = function() {
+	var db = ..sqlite(databasePath());
+	db.busyTimeout(5000);
+	db.exec("CREATE TABLE IF NOT EXISTS source_configs (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, source_url TEXT, source_kind TEXT NOT NULL, payload TEXT NOT NULL, selected_repo INTEGER NOT NULL DEFAULT 1, selected_line INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+	db.exec("CREATE UNIQUE INDEX IF NOT EXISTS source_configs_url ON source_configs(source_url) WHERE source_url IS NOT NULL AND source_url != ''");
+	return db;
+}
+
+saveSource = function(config) {
+	if(type(config) != "table" || type(config.repositories) != "table") return null,"导入配置结构无效。";
+	var db = openDatabase();
+	var payload = ..JSON.stringify(config);
+	var sourceUrl = config.sourceUrl ? config.sourceUrl : null;
+	var sourceId = null;
+	var rows;
+	var errorMessage = null;
+
+	try {
+		if(sourceUrl) {
+			rows = db.getTable("SELECT id FROM source_configs WHERE source_url=@url",{url=sourceUrl});
+			if(rows && #rows) sourceId = tonumber(rows[1].id);
+		}
+		db.beginTrans();
+		if(sourceId) {
+			db.exec("UPDATE source_configs SET name=@name, source_kind=@kind, payload=@payload, selected_repo=1, selected_line=1, updated_at=CURRENT_TIMESTAMP WHERE id=@id",{
+				name=config.name;kind=config.sourceKind;payload=payload;id=sourceId
+			});
+		}
+		else {
+			db.exec("INSERT INTO source_configs(name,source_url,source_kind,payload,selected_repo,selected_line) VALUES(@name,@url,@kind,@payload,1,1)",{
+				name=config.name;url=sourceUrl;kind=config.sourceKind;payload=payload
+			});
+			var inserted = db.getTable("SELECT last_insert_rowid() AS id");
+			sourceId = inserted && #inserted ? tonumber(inserted[1].id) : null;
+		}
+		db.commitTrans();
+	}
+	catch(e) {
+		errorMessage = tostring(e);
+		db.rollbackTrans();
+	}
+	db.close();
+	if(errorMessage) return null,errorMessage;
+	return sourceId;
+}
+
+listSources = function() {
+	var db = openDatabase();
+	var rows = db.getTable("SELECT id,name,source_url,source_kind,selected_repo,selected_line,updated_at FROM source_configs ORDER BY updated_at DESC,id DESC");
+	db.close();
+	return rows ? rows : [];
+}
+
+getSource = function(sourceId) {
+	var db = openDatabase();
+	var rows = db.getTable("SELECT id,name,source_url,source_kind,payload,selected_repo,selected_line FROM source_configs WHERE id=@id",{id=tonumber(sourceId)});
+	db.close();
+	if(!rows || !#rows) return null,"未找到已保存的数据源。";
+	var row = rows[1];
+	var config,parseErr = ..JSON.tryParse(row.payload);
+	if(type(config) != "table") return null,"本地保存的数据源配置已损坏：" ++ (parseErr ? tostring(parseErr) : "无法解析 JSON");
+	config.id = tonumber(row.id);
+	config.name = row.name;
+	config.sourceUrl = row.source_url;
+	config.sourceKind = row.source_kind;
+	config.selectedRepo = tonumber(row.selected_repo) : 1;
+	config.selectedLine = tonumber(row.selected_line) : 1;
+	return config;
+}
+
+setSelection = function(sourceId,repoIndex,lineIndex) {
+	sourceId = tonumber(sourceId);
+	repoIndex = tonumber(repoIndex);
+	lineIndex = tonumber(lineIndex);
+	if(!sourceId || !repoIndex || !lineIndex) return false,"数据源、仓库或线路编号无效。";
+	var config,loadErr = getSource(sourceId);
+	if(!config) return false,loadErr;
+	if(repoIndex < 1 || repoIndex > #config.repositories) return false,"仓库编号超出范围。";
+	var repo = config.repositories[repoIndex];
+	if(lineIndex < 1 || lineIndex > #repo.lines) return false,"线路编号超出范围。";
+	var db = openDatabase();
+	db.exec("UPDATE source_configs SET selected_repo=@repo,selected_line=@line,updated_at=CURRENT_TIMESTAMP WHERE id=@id",{
+		repo=repoIndex;line=lineIndex;id=sourceId
+	});
+	db.close();
+	return true;
+}
+
+deleteSource = function(sourceId) {
+	var db = openDatabase();
+	db.exec("DELETE FROM source_configs WHERE id=@id",{id=tonumber(sourceId)});
+	db.close();
+	return true;
+}

@@ -1,0 +1,43 @@
+import console;
+import myTVdesk.sourceParser;
+
+var expect = function(condition,message,detail) {
+	if(!condition) error("断言失败：" ++ message ++ (detail ? "：" ++ tostring(detail) : ""));
+}
+
+var prefixed = "GIF89a" ++ '{"sites":[{"key":"gif","name":"图片头配置","type":0,"api":"https://example.com/api"}]}';
+var parsed,parseErr = myTVdesk.sourceParser.parseText(prefixed);
+expect(parsed && type(parsed.sites) == "table","应剥离 JSON 前的图片/二进制头",parseErr);
+
+var commented = '{"sites":[ // 注释不能破坏带协议分隔符的 URL\n{"key":"url","name":"https://host/path//keep","type":1,"api":"https://host/api"},],}';
+var config,configErr = myTVdesk.sourceParser.importConfig(commented,"注释测试",null,"text");
+expect(config && #config.repositories == 1,"应解析注释、尾逗号并生成单仓",configErr);
+expect(config.repositories[1].lines[1].sites[1].name == "https://host/path//keep","字符串中的 // 不应当作注释清除");
+
+var multiple = '{"urls":[{"name":"线路一","sites":[{"key":"one","type":0,"api":"https://example.com/a"}]},{"name":"线路二","sites":[{"key":"two","type":4,"api":"https://example.com/b"}]}]}';
+var multiConfig,multiErr = myTVdesk.sourceParser.importConfig(multiple,"多线路",null,"text");
+expect(multiConfig && #multiConfig.repositories == 1,"多线路配置应归一为一个仓库");
+expect(#multiConfig.repositories[1].lines == 2,"多线路配置应保留所有线路");
+expect(multiConfig.repositories[1].lines[2].sites[1].supported,"type 4 站源应标记为可用");
+
+var stores = '{"sites":[{"key":"root","type":0,"api":"https://example.com/root"}],"storeHouse":[{"sourceName":"内嵌仓库","sites":[{"key":"nested","type":1,"api":"https://example.com/nested"}]}]}';
+var storeConfig,storeErr = myTVdesk.sourceParser.importConfig(stores,"多仓",null,"text");
+expect(storeConfig && #storeConfig.repositories == 2,"storeHouse 嵌套仓库应保留为独立仓库");
+expect(storeConfig.repositories[2].name == "内嵌仓库","storeHouse 名称应保留");
+expect(storeConfig.repositories[2].lines[1].sites[1].supported,"嵌套仓库中的 type 1 站源应支持");
+
+var types = '{"sites":[{"key":"xml","type":0,"api":"xml"},{"key":"json","type":1,"api":"json"},{"key":"t4","type":4,"api":"t4"},{"key":"rule","type":3,"api":"https://example.com/rule.js"},{"key":"jar","type":3,"api":"./spider.jar"},{"key":"csp","type":3,"api":"csp_Test"}]}';
+var typeConfig,typeErr = myTVdesk.sourceParser.importConfig(types,"类型分类", "https://example.com/config/config.json","url");
+expect(typeConfig && #typeConfig.repositories[1].lines[1].sites == 6,"应保留所有站点");
+var typeSites = typeConfig.repositories[1].lines[1].sites;
+expect(typeSites[1].supported && typeSites[2].supported && typeSites[3].supported,"type 0、1、4 应支持");
+expect(typeSites[4].supported,"type 3 的 JS 规则应支持");
+expect(!typeSites[5].supported && typeSites[5].supportReason == "暂不支持安卓 JAR 源","type 3 非 JS 应置灰并说明 JAR 不支持");
+expect(!typeSites[6].supported && typeSites[6].supportReason == "暂不支持安卓 JAR 源","csp_ 源应置灰并说明 JAR 不支持");
+expect(typeSites[5].api == "https://example.com/config/spider.jar","相对 API 路径应基于配置地址补全");
+
+var jarCycle = '{"sites":[{"key":"base","type":0,"api":"https://example.com/api"}],"storeHouse":[{"sourceName":"循环仓库","sourceUrl":"https://example.com/config.json"}]}';
+var cycleConfig,cycleErr = myTVdesk.sourceParser.importConfig(jarCycle,"循环检测","https://example.com/config.json","url");
+expect(cycleConfig && #cycleConfig.warnings == 1,"递归引用自身时应报告警告且保留本地站点");
+
+console.log("TVBox source parser tests passed");

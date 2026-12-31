@@ -1,15 +1,7 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <project ver="10" name="myTVdesk" libEmbed="true" icon="..." ui="win" output="myTVdesk.exe" CompanyName="" FileDescription="myTVdesk" LegalCopyright="Copyright (C)" ProductName="myTVdesk" InternalName="myTVdesk" FileVersion="1.0.0.0" ProductVersion="1.0.0.0" publishDir="/dist/" dstrip="false">
 	<file name="main" path="main.aardio"/>
 	<folder name="网页资源" path="res" comment="" embed="true" local="true" ignored="false">
 		<file name="index.html" path="res\index.html" comment=""/>
 	</folder>
-	<folder name="工程库" path="lib" comment="" embed="true" local="false" ignored="false">
-		<file name="myTVdesk.player" path="lib\myTVdesk\player.aardio" comment=""/>
-		<file name="mpvPlayer" path="lib\mpvPlayer\_.aardio" comment="aardio mpvPlayer 官方库"/>
-		<file name="mpvPlayer.dll" path="lib\mpvPlayer\dll\_.aardio" comment="本地 libmpv 装载器"/>
-		<file name="mpvPlayer GPL License" path="lib\mpvPlayer\dll\LICENSE" comment=""/>
-		<file name="mpvPlayer NOTICE" path="lib\mpvPlayer\dll\NOTICE.txt" comment=""/>
-	</folder>
-	<folder name="播放器依赖目录" path="bin" comment="放置外部 libmpv-2.dll" embed="false" local="true" ignored="false"/>
 </project>

@@ -1,0 +1,20 @@
+import myTVdesk.sourceParser;
+import myTVdesk.sourceStore;
+
+var expect = function(condition,message) {
+	if(!condition) error("断言失败：" ++ message);
+}
+
+var config,parseErr = myTVdesk.sourceParser.importConfig(
+	'{"sites":[{"key":"db-test","name":"SQLite 往返测试","type":0,"api":"https://example.com/api"}]}',
+	"SQLite 往返测试",null,"text"
+);
+expect(config,"测试配置应能解析");
+var sourceId,saveErr = myTVdesk.sourceStore.saveSource(config);
+expect(sourceId,"配置应保存到 SQLite");
+var restored,loadErr = myTVdesk.sourceStore.getSource(sourceId);
+expect(restored && restored.name == "SQLite 往返测试","保存的配置应可读取");
+expect(restored.repositories[1].lines[1].sites[1].name == "SQLite 往返测试","站点内容应完整往返");
+myTVdesk.sourceStore.deleteSource(sourceId);
+var deleted = myTVdesk.sourceStore.getSource(sourceId);
+expect(!deleted,"测试记录应可删除");

@@ -1,0 +1,333 @@
+import JSON;
+import inet.http;
+import inet.url;
+import string.builder;
+import table;
+
+namespace myTVdesk.sourceParser;
+
+var maxInputBytes = 5 * 1024 * 1024;
+var maxDepth = 8;
+var maxReferences = 64;
+
+var cleanComments = function(source) {
+	var output = ..string.builder(#source);
+	var quoted = false;
+	var escaped = false;
+	var lineComment = false;
+	var blockComment = false;
+	var i = 1;
+
+	while(i <= #source) {
+		var c = source[i];
+		var next = source[i + 1];
+
+		if(lineComment) {
+			if(c == 10 || c == 13) {
+				lineComment = false;
+				output.append(..string.slice(source,i,i));
+			}
+			i++;
+		}
+		elseif(blockComment) {
+			if(c == 42 && next == 47) {
+				blockComment = false;
+				i += 2;
+			}
+			else {
+				if(c == 10 || c == 13) output.append(..string.slice(source,i,i));
+				i++;
+			}
+		}
+		elseif(quoted) {
+			output.append(..string.slice(source,i,i));
+			if(escaped) escaped = false;
+			elseif(c == 92) escaped = true;
+			elseif(c == 34) quoted = false;
+			i++;
+		}
+		elseif(c == 34) {
+			quoted = true;
+			output.append(..string.slice(source,i,i));
+			i++;
+		}
+		elseif(c == 47 && next == 47) {
+			lineComment = true;
+			i += 2;
+		}
+		elseif(c == 47 && next == 42) {
+			blockComment = true;
+			i += 2;
+		}
+		else {
+			output.append(..string.slice(source,i,i));
+			i++;
+		}
+	}
+
+	if(blockComment) return null,"配置包含未闭合的块注释。";
+	return tostring(output);
+}
+
+var isConfigObject = function(value) {
+	return type(value) == "table" && !..table.isArray(value) &&
+		(value.sites !== null || value.urls !== null || value.storeHouse !== null || value.data !== null);
+}
+
+parseText = function(source) {
+	if(type(source) != "string" || !#source) return null,"配置内容为空。";
+	if(#source > maxInputBytes) return null,"配置超过 5 MiB 大小限制。";
+
+	var first,second,third = ..string.byte(source,1,3);
+	if(first == 239 && second == 187 && third == 191) {
+		source = ..string.slice(source,4);
+	}
+
+	var cleaned,cleanErr = cleanComments(source);
+	if(!cleaned) return null,cleanErr;
+
+	var parsed = ..JSON.tryParse(cleaned);
+	if(isConfigObject(parsed)) return parsed;
+
+	var tested = 0;
+	for(i=1;#cleaned;1) {
+		var c = cleaned[i];
+		if(c == 123 || c == 91) {
+			tested++;
+			if(tested > 128) break;
+			var candidate = ..string.slice(cleaned,i);
+			parsed = ..JSON.tryParse(candidate);
+			if(isConfigObject(parsed)) return parsed;
+		}
+	}
+	return null,"未找到有效的 TVBox JSON 配置。";
+}
+
+var resolveApiPath = function(value,baseUrl) {
+	if(type(value) != "string" || !baseUrl || !..inet.url.is(baseUrl,-1)) return value;
+	var prefix = "";
+	if(..string.left(value,7) == "nodejs:") {
+		prefix = "nodejs:";
+		value = ..string.slice(value,8);
+	}
+	elseif(..string.left(value,5) == "node:") {
+		prefix = "node:";
+		value = ..string.slice(value,6);
+	}
+	if(..string.left(value,2) != "./" && ..string.left(value,3) != "../" && ..string.left(value,1) != "/") return prefix ++ value;
+	var checksumAt = ..string.find(value,";md5;");
+	var checksum = checksumAt ? ..string.slice(value,checksumAt + 5) : null;
+	var resource = checksumAt ? ..string.left(value,checksumAt - 1) : value;
+	var resolved = ..inet.url.joinpath(baseUrl,resource);
+	if(!resolved) return prefix ++ value;
+	if(checksum) resolved = resolved ++ ";md5;" ++ resolveApiPath(checksum,baseUrl);
+	return prefix ++ resolved;
+}
+
+var normalizeSite = function(site,baseUrl) {
+	if(type(site) != "table") return null;
+	if(site.api) site.api = resolveApiPath(tostring(site.api),baseUrl);
+	var api = site.api ? tostring(site.api) : "";
+	var apiLower = ..string.lower(api);
+	var siteType = tonumber(site.type);
+	var reason = "";
+	var supported = false;
+
+	if(..string.left(apiLower,4) == "csp_") {
+		reason = "暂不支持安卓 JAR 源";
+	}
+	elseif(siteType == 0 || siteType == 1 || siteType == 4) {
+		supported = true;
+	}
+	elseif(siteType == 3) {
+		var apiPath = apiLower;
+		var queryAt = ..string.find(apiPath,"[?#]");
+		if(queryAt) apiPath = ..string.left(apiPath,queryAt - 1);
+		if(..string.right(apiPath,3) == ".js") supported = true;
+		else reason = "暂不支持安卓 JAR 源";
+	}
+	else {
+		reason = "暂不支持此站源类型";
+	}
+
+	site.supported = supported;
+	site.supportReason = reason;
+	if(!site.name && site.key) site.name = tostring(site.key);
+	if(!site.name) site.name = "未命名站源";
+	return site;
+}
+
+var normalizeSites = function(sites,baseUrl) {
+	var normalized = [];
+	if(type(sites) == "table" && type(sites.data) == "table" && ..table.isArrayLike(sites.data)) sites = sites.data;
+	if(type(sites) == "table") {
+		if(..table.isArrayLike(sites)) {
+			for(i=1;#sites;1) {
+				var site = normalizeSite(sites[i],baseUrl);
+				if(site) ..table.push(normalized,site);
+			}
+		}
+		else {
+			for(key,value in sites) {
+				if(type(value) == "table") {
+					if(!value.key) value.key = tostring(key);
+					..table.push(normalized,normalizeSite(value,baseUrl));
+				}
+			}
+		}
+	}
+	return normalized;
+}
+
+var resolveReference = function(reference,baseUrl) {
+	if(type(reference) != "string" || !#reference) return null;
+	if(..inet.url.is(reference,-1)) return reference;
+	if(baseUrl && ..inet.url.is(baseUrl,-1)) return ..inet.url.joinpath(baseUrl,reference);
+	return null;
+}
+
+var fetchText = function(url) {
+	var http = ..inet.http("myTVdesk TVBox importer");
+	http.setTimeouts(5000,5000,10000);
+	var content = http.get(url);
+	var statusCode = http.statusCode;
+	http.close();
+	if(!content || !statusCode || statusCode >= 400) {
+		return null,"下载配置失败（HTTP " ++ (statusCode ? statusCode : "连接错误") ++ "）。";
+	}
+	return content;
+}
+
+var normalizeNode;
+normalizeNode = function(config,name,configUrl,depth,state) {
+	if(depth > maxDepth) return null,"配置递归超过 " ++ maxDepth ++ " 层限制。";
+	if(type(config) != "table" || ..table.isArray(config)) return null,"引用内容不是 JSON 配置对象。";
+
+	var repositories = [];
+	var warningList = [];
+	var sites = normalizeSites(config.sites,configUrl);
+	if(#sites) {
+		var line = {name="默认线路";url=configUrl;sites=sites};
+		..table.push(repositories,{name=(name ? name : (config.name ? tostring(config.name) : "默认仓库"));url=configUrl;lines=[line]});
+	}
+
+	var references = config.storeHouse;
+	var isStoreHouse = type(references) == "table";
+	if(isStoreHouse) {
+		for(i=1;#references;1) {
+			if(state.referenceCount >= maxReferences) {
+				..table.push(warningList,"引用数量超过 " ++ maxReferences ++ " 项限制。");
+				break;
+			}
+			state.referenceCount++;
+			var entry = references[i];
+			var entryName = type(entry) == "table" ? (entry.name ? tostring(entry.name) : (entry.sourceName ? tostring(entry.sourceName) : "仓库 " ++ i)) : "仓库 " ++ i;
+			var reference = type(entry) == "string" ? entry : (entry.url ? tostring(entry.url) : (entry.sourceUrl ? tostring(entry.sourceUrl) : (entry.link ? tostring(entry.link) : (entry.config ? tostring(entry.config) : null))));
+			var childConfig = null;
+			var childUrl = null;
+			var childErr = null;
+
+			if(reference) {
+				childUrl = resolveReference(reference,configUrl);
+				if(!childUrl) childErr = "仓库链接无效：" ++ reference;
+				elseif(state.seenUrls[childUrl]) childErr = "检测到循环引用：" ++ childUrl;
+				else {
+					state.seenUrls[childUrl] = true;
+					var childText,fetchErr = fetchText(childUrl);
+					if(childText) childConfig,childErr = ..myTVdesk.sourceParser.parseText(childText);
+					else childErr = fetchErr;
+				}
+			}
+			elseif(type(entry) == "table") childConfig = entry;
+
+			if(childConfig) {
+				var childRepos,childWarnings = normalizeNode(childConfig,entryName,childUrl,depth + 1,state);
+				if(childRepos) {
+					for(j=1;#childRepos;1) ..table.push(repositories,childRepos[j]);
+					for(j=1;#childWarnings;1) ..table.push(warningList,childWarnings[j]);
+				}
+				else ..table.push(warningList,childWarnings);
+			}
+			elseif(childErr) ..table.push(warningList,childErr);
+		}
+		return repositories,warningList;
+	}
+
+	references = config.urls;
+	if(type(references) == "table") {
+		var lines = [];
+		for(i=1;#references;1) {
+			if(state.referenceCount >= maxReferences) {
+				..table.push(warningList,"引用数量超过 " ++ maxReferences ++ " 项限制。");
+				break;
+			}
+			state.referenceCount++;
+			var entry = references[i];
+			var entryName = type(entry) == "table" ? (entry.name ? tostring(entry.name) : (entry.sourceName ? tostring(entry.sourceName) : "线路 " ++ i)) : "线路 " ++ i;
+			var reference = type(entry) == "string" ? entry : (entry.url ? tostring(entry.url) : (entry.sourceUrl ? tostring(entry.sourceUrl) : (entry.link ? tostring(entry.link) : null)));
+			var childConfig = null;
+			var childUrl = null;
+			var childErr = null;
+
+			if(reference) {
+				childUrl = resolveReference(reference,configUrl);
+				if(!childUrl) childErr = "线路链接无效：" ++ reference;
+				elseif(state.seenUrls[childUrl]) childErr = "检测到循环引用：" ++ childUrl;
+				else {
+					state.seenUrls[childUrl] = true;
+					var childText,fetchErr = fetchText(childUrl);
+					if(childText) childConfig,childErr = ..myTVdesk.sourceParser.parseText(childText);
+					else childErr = fetchErr;
+				}
+			}
+			elseif(type(entry) == "table" && (entry.sites || entry.urls || entry.storeHouse)) childConfig = entry;
+
+			if(childConfig) {
+				var childRepos,childWarnings = normalizeNode(childConfig,entryName,childUrl,depth + 1,state);
+				if(childRepos) {
+					for(j=1;#childRepos;1) {
+						var childRepo = childRepos[j];
+						for(k=1;#childRepo.lines;1) {
+							var childLine = childRepo.lines[k];
+							if(#childRepo.lines > 1) childLine.name = entryName ++ " / " ++ childLine.name;
+							else childLine.name = entryName;
+							..table.push(lines,childLine);
+						}
+					}
+					for(j=1;#childWarnings;1) ..table.push(warningList,childWarnings[j]);
+				}
+				else ..table.push(warningList,childWarnings);
+			}
+			elseif(childErr) ..table.push(warningList,childErr);
+		}
+		if(#lines) ..table.push(repositories,{name=(name ? name : (config.name ? tostring(config.name) : "默认仓库"));url=configUrl;lines=lines});
+	}
+
+	return repositories,warningList;
+}
+
+importConfig = function(source,name,sourceUrl,sourceKind) {
+	var config,parseErr = parseText(source);
+	if(!config) return null,parseErr;
+	var rootUrl = sourceUrl && ..inet.url.is(sourceUrl,-1) ? sourceUrl : null;
+	var state = {seenUrls={};referenceCount=0};
+	if(rootUrl) state.seenUrls[rootUrl] = true;
+	var configName = name ? name : (config.name ? tostring(config.name) : "TVBox 配置");
+	var repositories,warnings = normalizeNode(config,configName,rootUrl,0,state);
+	if(!repositories || !#repositories) return null,"配置中未找到可用的 sites、urls 或 storeHouse 内容。";
+	return {
+		name=configName;
+		sourceUrl=sourceUrl;
+		sourceKind=sourceKind ? sourceKind : "text";
+		repositories=repositories;
+		warnings=warnings;
+	};
+}
+
+importUrl = function(url,name) {
+	if(type(url) != "string" || !..inet.url.is(url,-1)) return null,"请输入有效的 HTTP 或 HTTPS 地址。";
+	var content,fetchErr = fetchText(url);
+	if(!content) return null,fetchErr;
+	return importConfig(content,name,url,"url");
+}
+
